@@ -1,0 +1,223 @@
+---
+/**
+ * Week rhythm — the weekly study pattern: each day's sessions as lane-coloured blocks sized by hours,
+ * and, with `when`, the time and place of each study day (an if-then plan: references/learning-science.md, principle 4).
+ */
+import { scopeAttrs, fmtHours, type WidgetBase } from '../../lib/scope';
+import { DAYS, DAY_LABEL, type Day } from '../../lib/roadmap';
+interface Block {
+  lane: string;
+  hours: number;
+  label: string;
+  color?: string;
+}
+interface Props extends WidgetBase {
+  week: Partial<Record<Day, Block[]>>;
+  today?: Day;
+  note?: string;
+  maxHours?: number;
+  /** When and where each study day happens (schedule.when). */
+  when?: Partial<Record<Day, string>>;
+}
+const { week, today, note, maxHours, when, theme, class: cls, style } = Astro.props;
+const whenDays = when ? DAYS.filter((d) => when[d]) : [];
+const totals = DAYS.map((d) => (week[d] ?? []).reduce((s, b) => s + b.hours, 0));
+const max = maxHours ?? Math.max(1, ...totals);
+const sum = totals.reduce((a, b) => a + b, 0);
+---
+
+<section
+  class:list={['rm-card rm-week', cls]}
+  style={style}
+  aria-label="Weekly rhythm"
+  {...scopeAttrs(theme)}
+>
+  <header class="rm-week__head">
+    <h3>Weekly rhythm</h3>
+    <span class="rm-badge rm-num" data-tone="accent">
+      {fmtHours(sum)} / week
+    </span>
+  </header>
+  <ol class="rm-week__days">
+    {DAYS.map((d, i) => (
+      <li
+        class="rm-week__day"
+        data-today={d === today ? '' : undefined}
+        data-rest={totals[i] === 0 ? '' : undefined}
+      >
+        <span class="rm-week__dname">{DAY_LABEL[d]}</span>
+        <div class="rm-week__col">
+          {(week[d] ?? []).map((b) => (
+            <span
+              class="rm-week__block"
+              style={`flex:${b.hours} 0 0;${b.color ? `--_c:${b.color};` : ''}`}
+              title={`${b.label} · ${fmtHours(b.hours)}`}
+            >
+              <b>{b.label}</b>
+              <small class="rm-num">{fmtHours(b.hours)}</small>
+            </span>
+          ))}
+          <span class="rm-week__fill" style={`flex:${max - totals[i]} 0 0`}></span>
+        </div>
+        <span class="rm-week__tot rm-num">{totals[i] ? fmtHours(totals[i]) : 'Rest'}</span>
+      </li>
+    ))}
+  </ol>
+  {whenDays.length > 0 && (
+    <dl class="rm-week__when">
+      {whenDays.map((d) => (
+        <div data-today={d === today ? '' : undefined}>
+          <dt>{DAY_LABEL[d]}</dt>
+          <dd>{when![d]}</dd>
+        </div>
+      ))}
+    </dl>
+  )}
+  {note && <p class="rm-week__note">{note}</p>}
+</section>
+<style is:global>
+  @layer rm.components {
+    .rm-week {
+      display: grid;
+      gap: var(--rm-space-4);
+    }
+
+    .rm-week__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-week__head h3 {
+      font-size: var(--rm-text-lg);
+    }
+
+    .rm-week__days {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: var(--rm-space-2);
+    }
+
+    .rm-week__day {
+      display: grid;
+      grid-template-rows: auto 180px auto;
+      gap: var(--rm-space-2);
+      text-align: center;
+    }
+
+    .rm-week__dname {
+      font-size: var(--rm-text-xs);
+      font-weight: 650;
+      color: var(--rm-ink-3);
+    }
+
+    .rm-week__day[data-today] .rm-week__dname {
+      color: var(--rm-accent-ink);
+    }
+
+    .rm-week__col {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 3px;
+      padding: 3px;
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-surface-2);
+    }
+
+    .rm-week__day[data-today] .rm-week__col {
+      box-shadow: inset 0 0 0 2px var(--rm-accent);
+    }
+
+    .rm-week__block {
+      --_c: var(--rm-accent);
+
+      display: grid;
+      align-content: center;
+      gap: 1px;
+      min-height: 0;
+      overflow: hidden;
+      border-radius: calc(var(--rm-radius-md) - 3px);
+      padding: 4px;
+      background: color-mix(in oklab, var(--_c) 22%, var(--rm-surface));
+      color: color-mix(in oklab, var(--_c) 70%, var(--rm-ink));
+      border-bottom: calc(var(--rm-press-depth) * 0.5) solid
+        color-mix(in oklab, var(--_c) 50%, var(--rm-surface));
+    }
+
+    .rm-week__block b {
+      font-size: 11px;
+      line-height: 1.15;
+      font-weight: 650;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rm-week__block small {
+      font-size: 10px;
+      opacity: 0.8;
+    }
+
+    .rm-week__fill {
+      min-height: 0;
+    }
+
+    .rm-week__tot {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-2);
+      font-weight: 600;
+    }
+
+    .rm-week__day[data-rest] .rm-week__tot {
+      color: var(--rm-ink-3);
+      font-weight: 500;
+    }
+
+    .rm-week__when {
+      margin: 0;
+      display: grid;
+      gap: 2px;
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-week__when div {
+      display: grid;
+      grid-template-columns: 3.5em minmax(0, 1fr);
+      gap: var(--rm-space-2);
+      padding: 2px var(--rm-space-2);
+      border-radius: var(--rm-radius-xs);
+    }
+
+    .rm-week__when div[data-today] {
+      background: var(--rm-accent-soft);
+    }
+
+    .rm-week__when dt {
+      font-weight: 650;
+      color: var(--rm-ink-3);
+    }
+
+    .rm-week__when dd {
+      margin: 0;
+      color: var(--rm-ink-2);
+    }
+
+    .rm-week__note {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-2);
+    }
+
+    @media (width <= 560px) {
+      .rm-week__day {
+        grid-template-rows: auto 140px auto;
+      }
+
+      .rm-week__block b {
+        display: none;
+      }
+    }
+  }
+</style>

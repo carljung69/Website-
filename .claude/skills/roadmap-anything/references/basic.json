@@ -1,0 +1,15 @@
+{
+  "schemaVersion":1,"key":"csvTotals","title":"CSV totals in Python",
+  "learner":{"background":"Beginner","outcome":"Sum CSV expenses","hoursPerWeek":1},
+  "schedule":{"hoursPerDay":{"sat":1}},
+  "tracks":[
+    {"id":"py","name":"Python","kind":"main"}
+  ],
+  "phases":[
+    {"id":"p1","track":"py","label":"Python 1","title":"CSV files","summary":"Sum a named column.","definitionOfDone":["Why convert amounts?","Can columns swap?","How would you verify the sum?"]}
+  ],
+  "topics":[
+    {"id":"sum","phase":"p1","kind":"build","title":"Total an expense file","hours":1,"what":"Sum amounts with csv.DictReader.","why":"Check a bank export.","steps":["Save a CSV with item and amount headers and three purchases of 3, 7 and 8.","Use DictReader to sum amounts as integers.","Swap columns and repeat from memory."],"doneWhen":"Both totals equal 18.","resources":[{"title":"Python csv docs","note":"DictReader example"}],"recall":[{"q":"Convert one amount?","a":"int(row['amount'])"},{"q":"Why can columns swap?","a":"DictReader uses headers."}]},
+    {"id":"test","phase":"p1","kind":"checkpoint","title":"Check new data","doneWhen":"Match a new file’s total by hand."}
+  ]
+}

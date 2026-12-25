@@ -1,0 +1,281 @@
+---
+/**
+ * Streak card — a run of weeks on plan (default) or of study days, the best run and this
+ * week as day dots. Rest days never count against a run, and in week mode one missed session
+ * a week is allowed. Broken streaks lower engagement, more so when people blame themselves,
+ * and less when they can make up for it (references/learning-science.md, principle 8). So:
+ * a miss is a neutral dot, the copy never says "broke", and it shows how to make up for a miss.
+ */
+import Icon from '../primitives/Icon.astro';
+import { scopeAttrs, type WidgetBase } from '../../lib/scope';
+interface Props extends WidgetBase {
+  current: number;
+  best: number;
+  week: ('done' | 'missed' | 'rest' | 'today' | 'future')[];
+  /** 'week': weeks on plan (recommended). 'day': study days in a row, rest days skipped. */
+  unit?: 'week' | 'day';
+  /** Week mode: sessions kept this week and sessions needed to keep the run. */
+  thisWeek?: { kept: number; needed: number };
+  /** How to make up for a miss, e.g. "A 20-minute session on Friday keeps this week on plan." */
+  makeUp?: string;
+  message?: string;
+  goal?: number;
+}
+const {
+  current,
+  best,
+  week,
+  unit = 'week',
+  thisWeek,
+  makeUp,
+  message,
+  goal,
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const lit = current > 0;
+const noun = (n: number) => `${unit}${n === 1 ? '' : 's'}`;
+const left = thisWeek ? Math.max(0, thisWeek.needed - thisWeek.kept) : 0;
+const defaultMsg =
+  unit === 'week'
+    ? !lit
+      ? 'A new run starts with this week.'
+      : thisWeek
+        ? left === 0
+          ? 'This week is on plan already.'
+          : `${left} more session${left === 1 ? '' : 's'} keeps this week on plan.`
+        : 'Weeks on plan in a row. One missed session a week is fine.'
+    : lit
+      ? 'Study on your next planned day to keep it going.'
+      : 'A new run starts with your next session.';
+const hasMiss = week.includes('missed');
+---
+
+<section
+  class:list={['rm-card rm-streak', cls]}
+  data-lit={lit ? '' : undefined}
+  style={style}
+  aria-label="Streak"
+  {...scopeAttrs(theme)}
+>
+  <div class="rm-streak__top">
+    <span class="rm-streak__flame">
+      <Icon name="flame" size={34} />
+    </span>
+    <div>
+      <p class="rm-streak__num rm-num">
+        {current}
+        <span>
+          {' '}
+          {noun(current)}
+          {unit === 'week' ? ' on plan' : ''}
+        </span>
+      </p>
+      <p class="rm-muted">{message ?? defaultMsg}</p>
+    </div>
+  </div>
+  <ol class="rm-streak__week" aria-label="This week">
+    {week.map((s, i) => (
+      <li data-s={s}>
+        <span class="rm-streak__dot">{s === 'done' && <Icon name="check" size={14} stroke={3} />}</span>
+        <small>{days[i]}</small>
+        <span class="rm-sr">{s}</span>
+      </li>
+    ))}
+  </ol>
+  {thisWeek && (
+    <div class="rm-streak__goal">
+      <div
+        class="rm-bar"
+        style={`--_v:${Math.min(100, (thisWeek.kept / Math.max(1, thisWeek.needed)) * 100)};--_c:var(--_f)`}
+        aria-hidden="true"
+      ></div>
+      <span class="rm-num">
+        {thisWeek.kept}/{thisWeek.needed} sessions
+      </span>
+    </div>
+  )}
+  {hasMiss && makeUp && <p class="rm-streak__makeup">{makeUp}</p>}
+  <p class="rm-streak__foot rm-num" data-rm-foot>
+    <span>
+      <Icon name="trophy" size={14} /> Best {best} {noun(best)}
+    </span>
+    {goal && (
+      <span>
+        Goal {goal} {noun(goal)}
+      </span>
+    )}
+  </p>
+</section>
+<style is:global>
+  @layer rm.components {
+    .rm-streak {
+      --_f: var(--rm-doing);
+
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--rm-space-4);
+    }
+
+    .rm-streak__top {
+      display: flex;
+      gap: var(--rm-space-3);
+      align-items: center;
+    }
+
+    .rm-streak__top > :last-child {
+      min-width: 0;
+    }
+
+    .rm-streak__flame {
+      width: 56px;
+      height: 56px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-surface-2);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-streak[data-lit] .rm-streak__flame {
+      background: color-mix(in oklab, var(--_f) 16%, var(--rm-surface));
+      color: var(--_f);
+    }
+
+    .rm-streak[data-lit] .rm-streak__flame svg {
+      --rm-icon-duo: 0.4;
+
+      animation: rm-flicker 3s ease-in-out infinite;
+      transform-origin: 50% 90%;
+    }
+
+    .rm-streak__num {
+      font-family: var(--rm-font-display);
+      font-size: 2rem;
+      font-weight: var(--rm-weight-display);
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .rm-streak__num span {
+      font-size: var(--rm-text-md);
+      letter-spacing: 0;
+      color: var(--rm-ink-2);
+      font-weight: 600;
+    }
+
+    .rm-streak__top .rm-muted {
+      font-size: var(--rm-text-sm);
+      margin-top: 4px;
+    }
+
+    .rm-streak__week {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: var(--rm-space-1);
+    }
+
+    .rm-streak__week li {
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+    }
+
+    .rm-streak__week small {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+      font-weight: 600;
+    }
+
+    .rm-streak__dot {
+      width: min(30px, 100%);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--rm-surface-2);
+      border: 2px solid transparent;
+      color: #fff;
+    }
+
+    [data-s='done'] .rm-streak__dot {
+      background: var(--_f);
+      box-shadow: 0 calc(var(--rm-press-depth) * 0.5) 0 color-mix(in oklab, var(--_f) 70%, black);
+    }
+
+    [data-s='today'] .rm-streak__dot {
+      border-color: var(--_f);
+      border-style: dashed;
+    }
+
+    /* A miss is neutral on purpose: no warning colour, no cross. */
+    [data-s='missed'] .rm-streak__dot {
+      background: var(--rm-surface-3);
+    }
+
+    [data-s='rest'] .rm-streak__dot {
+      background: transparent;
+      border-color: var(--rm-line-2);
+    }
+
+    [data-s='future'] .rm-streak__dot {
+      background: transparent;
+      border-color: var(--rm-line);
+    }
+
+    .rm-streak__goal {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--rm-space-3);
+      align-items: center;
+      font-size: var(--rm-text-xs);
+      font-weight: 600;
+      color: var(--rm-ink-2);
+    }
+
+    .rm-streak__makeup {
+      font-size: var(--rm-text-sm);
+      padding: var(--rm-space-2) var(--rm-space-3);
+      border-radius: var(--rm-radius-sm);
+      background: var(--rm-surface-2);
+      color: var(--rm-ink-2);
+    }
+
+    .rm-streak__foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+      font-weight: 600;
+      padding-top: var(--rm-space-3);
+      border-top: 1px solid var(--rm-line);
+    }
+
+    .rm-streak__foot span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    @keyframes rm-flicker {
+      0%,
+      100% {
+        transform: scale(1) rotate(0);
+      }
+
+      30% {
+        transform: scale(1.04, 0.97) rotate(-2deg);
+      }
+
+      60% {
+        transform: scale(0.98, 1.04) rotate(2deg);
+      }
+    }
+  }
+</style>

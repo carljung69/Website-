@@ -1,0 +1,38 @@
+---
+/**
+ * An icon from lib/icons.ts (Phosphor, filled with currentColor). Duotone by default; bold at
+ * 14px and below, or when asked. Inside Base.astro it references the page's sprite; elsewhere it
+ * carries its own paths.
+ */
+import { ICON_VIEWBOX, SPRITE_LOCAL, iconId, type IconName, type IconWeight } from '../../lib/icons';
+import { iconPaths } from '../../lib/iconSvg';
+export type { IconName, IconWeight } from '../../lib/icons';
+
+interface Props {
+  name: IconName;
+  size?: number;
+  /** duotone (default above 14px) or bold (default at 14px and below). */
+  weight?: IconWeight;
+  /** Older API: a stroke of 2 or more asks for the bold weight. */
+  stroke?: number;
+  label?: string;
+  class?: string;
+}
+const { name, size = 16, weight, stroke, label, class: cls } = Astro.props;
+const w: IconWeight = weight ?? ((stroke ?? 0) >= 2 || size <= 14 ? 'bold' : 'duotone');
+const sprite = !!(Astro.locals as Record<string, unknown>)[SPRITE_LOCAL];
+const body = sprite ? `<use href="#${iconId(name, w)}"/>` : iconPaths(name, w);
+---
+
+<svg
+  class:list={['rm-icon', cls]}
+  width={size}
+  height={size}
+  viewBox={ICON_VIEWBOX}
+  fill="currentColor"
+  data-weight={w}
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}
+  set:html={body}
+/>

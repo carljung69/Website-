@@ -1,0 +1,124 @@
+---
+/** The start page of a project with several roadmaps: one card per roadmap, with its own progress. */
+import Base from '../src/layouts/Base.astro';
+import { overall, storageKey, type Roadmap } from '../src/lib/roadmap';
+
+interface Props {
+  roadmaps: Record<string, Roadmap>;
+}
+const { roadmaps } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const cards = Object.entries(roadmaps).map(([name, rm]) => {
+  const s = overall(rm, { steps: {} });
+  return {
+    name,
+    rm,
+    key: storageKey(rm),
+    hours: s.total,
+    weekly: s.weekly,
+    months: s.months,
+    steps: rm.topics.map((t) => [t.id, t.steps?.length ?? 1]),
+  };
+});
+const theme = Object.values(roadmaps)[0]?.theme ?? { preset: 'precision', mode: 'dark' };
+---
+
+<Base title="Roadmaps" description="All roadmaps in this project." theme={theme} persist={false}>
+  <main class="ix">
+    <header class="ix__head">
+      <p class="rm-eyebrow">Learning roadmaps</p>
+      <h1>Your roadmaps</h1>
+    </header>
+    <ul class="ix__grid">
+      {cards.map((c) => (
+        <li>
+          <a
+            class="rm-card ix__card"
+            href={`${base}${c.name}/`}
+            data-key={c.key}
+            data-steps={JSON.stringify(c.steps)}
+            lang={c.rm.language ?? 'en'}
+          >
+            <h2>{c.rm.title}</h2>
+            {c.rm.learner?.outcome && <p class="rm-muted">{c.rm.learner.outcome}</p>}
+            <p class="ix__facts rm-mono">
+              {c.hours} h · {c.weekly} h a week · {c.months} months
+            </p>
+            <div
+              class="rm-bar"
+              style="
+
+--_v:0"
+              aria-hidden="true"
+            ></div>
+            <p class="ix__pct rm-muted">
+              <span>0</span>% of steps done
+            </p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </main>
+  <script>
+    import { load } from '../src/lib/store';
+    // progress per roadmap, from what each roadmap page saved in this browser
+    document.querySelectorAll<HTMLElement>('.ix__card').forEach((card) => {
+      const key = card.dataset.key!,
+        steps = JSON.parse(card.dataset.steps!) as [string, number][];
+      let n = 0,
+        total = 0;
+      for (const [id, k] of steps) {
+        total += k;
+        n += Math.min(k, load<boolean[]>(`${key}:steps:${id}`, []).filter(Boolean).length);
+      }
+      const pct = total ? Math.round((n / total) * 100) : 0;
+      card.querySelector('.rm-bar')?.setAttribute('style', `--_v:${pct}`);
+      const s = card.querySelector('.ix__pct span');
+      if (s) s.textContent = String(pct);
+    });
+  </script>
+</Base>
+
+<style>
+  .ix {
+    max-width: var(--rm-page-max, 1200px);
+    margin: 0 auto;
+    padding: var(--rm-space-8) clamp(16px, 4vw, 32px);
+    display: grid;
+    gap: var(--rm-space-6);
+  }
+
+  .ix__head h1 {
+    font-size: var(--rm-text-2xl, 2rem);
+  }
+
+  .ix__grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: var(--rm-gutter, 16px);
+  }
+
+  .ix__card {
+    display: grid;
+    gap: var(--rm-space-3);
+    height: 100%;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .ix__card h2 {
+    font-size: var(--rm-text-lg);
+  }
+
+  .ix__facts {
+    font-size: var(--rm-text-xs);
+    color: var(--rm-ink-3);
+  }
+
+  .ix__pct {
+    font-size: var(--rm-text-sm);
+  }
+</style>

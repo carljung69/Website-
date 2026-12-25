@@ -1,0 +1,205 @@
+---
+/**
+ * Track switcher — segmented tabs for tracks (or any views). Each tab shows the track colour
+ * and progress. Panels are any elements with data-rm-panel="<id>" inside the same [data-rm-tabs] root.
+ */
+import { scopeAttrs, type WidgetBase } from '../../lib/scope';
+interface Tab {
+  id: string;
+  label: string;
+  color?: string;
+  pct?: number;
+  count?: number;
+}
+interface Props extends WidgetBase {
+  tabs: Tab[];
+  active?: string;
+  variant?: 'segmented' | 'underline' | 'pills';
+  name?: string;
+}
+const {
+  tabs,
+  active = tabs[0]?.id,
+  variant = 'segmented',
+  name = 'Tracks',
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+---
+
+<div class:list={['rm-tabs', cls]} data-rm-tabs data-variant={variant} style={style} {...scopeAttrs(theme)}>
+  <div class="rm-tabs__list" role="tablist" aria-label={name}>
+    {tabs.map((t) => (
+      <button
+        type="button"
+        role="tab"
+        class="rm-tabs__tab"
+        id={`rm-tab-${t.id}`}
+        aria-controls={`rm-panel-${t.id}`}
+        aria-selected={t.id === active ? 'true' : 'false'}
+        tabindex={t.id === active ? 0 : -1}
+        data-rm-tab={t.id}
+        style={t.color ? `--_c:${t.color}` : undefined}
+      >
+        {t.color && <span class="rm-tabs__dot" aria-hidden="true"></span>}
+        <span>{t.label}</span>
+        {t.pct !== undefined && <span class="rm-tabs__meta rm-num">{t.pct}%</span>}
+        {t.count !== undefined && <span class="rm-tabs__meta rm-num">{t.count}</span>}
+      </button>
+    ))}
+  </div>
+  <div class="rm-tabs__panels">
+    <slot />
+  </div>
+</div>
+<script>
+  function init(root: HTMLElement) {
+    const tabs = [...root.querySelectorAll<HTMLElement>(':scope > .rm-tabs__list [data-rm-tab]')];
+    const panels = [...root.querySelectorAll<HTMLElement>(':scope > .rm-tabs__panels > [data-rm-panel]')];
+    const show = (id: string, focus = false) => {
+      tabs.forEach((t) => {
+        const on = t.dataset.rmTab === id;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        if (on && focus) t.focus();
+      });
+      panels.forEach((p) => {
+        p.hidden = p.dataset.rmPanel !== id;
+        p.id = `rm-panel-${p.dataset.rmPanel}`;
+        p.setAttribute('role', 'tabpanel');
+      });
+      root.dispatchEvent(new CustomEvent('rm:tab', { detail: { id }, bubbles: true }));
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(t.dataset.rmTab!));
+      t.addEventListener('keydown', (e) => {
+        const k = (e as KeyboardEvent).key;
+        const j =
+          k === 'ArrowRight'
+            ? i + 1
+            : k === 'ArrowLeft'
+              ? i - 1
+              : k === 'Home'
+                ? 0
+                : k === 'End'
+                  ? tabs.length - 1
+                  : -2;
+        if (j === -2) return;
+        e.preventDefault();
+        show(tabs[(j + tabs.length) % tabs.length].dataset.rmTab!, true);
+      });
+    });
+    const cur = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
+    if (cur) show(cur.dataset.rmTab!);
+  }
+  document.querySelectorAll<HTMLElement>('[data-rm-tabs]').forEach(init);
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-tabs {
+      display: grid;
+      gap: var(--rm-space-5);
+    }
+
+    .rm-tabs__list {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      justify-self: start;
+      max-width: 100%;
+    }
+
+    .rm-tabs__tab {
+      --_c: var(--rm-accent);
+
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 0 var(--rm-space-3);
+      border: 0;
+      background: transparent;
+      color: var(--rm-ink-2);
+      font-weight: 600;
+      font-size: var(--rm-text-sm);
+      border-radius: var(--rm-radius-sm);
+      cursor: pointer;
+      transition:
+        background var(--rm-dur-fast),
+        color var(--rm-dur-fast);
+    }
+
+    .rm-tabs__tab:hover {
+      color: var(--rm-ink);
+      background: var(--rm-surface-2);
+    }
+
+    .rm-tabs__dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--_c);
+    }
+
+    .rm-tabs__meta {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+      font-weight: 600;
+    }
+
+    .rm-tabs[data-variant='segmented'] .rm-tabs__list {
+      padding: 3px;
+      background: var(--rm-surface-2);
+      border: 1px solid var(--rm-line);
+      border-radius: calc(var(--rm-radius-sm) + 4px);
+    }
+
+    .rm-tabs[data-variant='segmented'] .rm-tabs__tab[aria-selected='true'] {
+      background: var(--rm-surface);
+      color: var(--rm-ink);
+      box-shadow:
+        var(--rm-shadow-sm),
+        0 0 0 1px var(--rm-line);
+    }
+
+    .rm-tabs[data-variant='underline'] .rm-tabs__list {
+      gap: var(--rm-space-4);
+      border-bottom: 1px solid var(--rm-line);
+      justify-self: stretch;
+    }
+
+    .rm-tabs[data-variant='underline'] .rm-tabs__tab {
+      padding: 0 2px;
+      border-radius: 0;
+      margin-bottom: -1px;
+      border-bottom: 2px solid transparent;
+    }
+
+    .rm-tabs[data-variant='underline'] .rm-tabs__tab:hover {
+      background: transparent;
+    }
+
+    .rm-tabs[data-variant='underline'] .rm-tabs__tab[aria-selected='true'] {
+      color: var(--rm-ink);
+      border-bottom-color: var(--_c);
+    }
+
+    .rm-tabs[data-variant='pills'] .rm-tabs__list {
+      gap: var(--rm-space-2);
+    }
+
+    .rm-tabs[data-variant='pills'] .rm-tabs__tab {
+      border: var(--rm-border-w) solid var(--rm-line-2);
+      border-radius: var(--rm-radius-pill);
+      box-shadow: 0 var(--rm-press-depth) 0 var(--rm-line-2);
+    }
+
+    .rm-tabs[data-variant='pills'] .rm-tabs__tab[aria-selected='true'] {
+      background: color-mix(in oklab, var(--_c) 14%, var(--rm-surface));
+      border-color: var(--_c);
+      color: var(--rm-ink);
+      box-shadow: 0 var(--rm-press-depth) 0 var(--_c);
+    }
+  }
+</style>

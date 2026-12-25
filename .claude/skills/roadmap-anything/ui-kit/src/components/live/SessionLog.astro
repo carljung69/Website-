@@ -1,0 +1,24 @@
+---
+import type { ComponentProps } from 'astro/types';
+import SessionWrap from '../widgets/SessionWrap.astro';
+
+type Props = ComponentProps<typeof SessionWrap>;
+---
+
+<details class="lv-log">
+  <summary class="rm-card">Log a session</summary>
+  <SessionWrap {...Astro.props} />
+</details>
+
+<style>
+  .lv-log summary {
+    display: list-item;
+    cursor: pointer;
+    font-weight: 650;
+    padding: var(--rm-space-4);
+  }
+
+  .lv-log[open] summary {
+    margin-bottom: var(--rm-space-2);
+  }
+</style>

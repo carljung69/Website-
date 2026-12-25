@@ -1,0 +1,247 @@
+---
+/**
+ * The live page's top bar: logo and title, "Your data" (where progress is saved, backup and
+ * restore; live/backup.ts), the "Started on" date and the light/dark switch (live/topbar.ts).
+ */
+import Icon from '../primitives/Icon.astro';
+interface Props {
+  title: string;
+  logo: string;
+}
+const { title, logo } = Astro.props;
+---
+
+<header class="lv-bar">
+  <div class="lv-bar__in">
+    <span class="lv-brand">
+      <span class="lv-logo" aria-hidden="true">
+        {logo}
+      </span>
+      <b>{title}</b>
+    </span>
+    <div class="lv-bar__r">
+      <details class="lv-data" data-lv-data data-mode="local">
+        <summary class="lv-data__sum" aria-label="Your data: where progress is saved, backup and restore">
+          <Icon name="device" size={16} />
+          <span class="lv-save" data-lv-save role="status">
+            Saved on this device
+          </span>
+        </summary>
+        <div class="rm-card lv-data__panel">
+          <p class="rm-eyebrow">Your data</p>
+          <p data-lv-data-status>
+            Your progress is saved in this browser on this device, and the page works offline.
+          </p>
+          <p class="rm-muted" data-lv-data-persist></p>
+          <p class="rm-muted" data-lv-data-last></p>
+          <div class="lv-data__acts">
+            <button type="button" class="rm-btn" data-variant="primary" data-lv-backup>
+              <Icon name="download" size={14} /> Download a backup
+            </button>
+            <button type="button" class="rm-btn" data-lv-restore>
+              <Icon name="upload" size={14} /> Restore a backup
+            </button>
+            <input type="file" accept="application/json,.json" hidden data-lv-restore-file />
+          </div>
+          <p class="rm-muted lv-data__note">
+            Restore it here or in a browser on another device. Restoring keeps whichever is newer, item by
+            item, so it never undoes newer progress.
+          </p>
+          <p class="lv-data__msg" role="status" data-lv-data-msg></p>
+        </div>
+      </details>
+      <label class="lv-start">
+        <span>Started on</span>
+        <input type="date" data-lv-start />
+      </label>
+      <button
+        type="button"
+        class="rm-btn"
+        data-variant="ghost"
+        data-lv-mode
+        aria-label="Switch light or dark"
+      >
+        Light
+      </button>
+    </div>
+  </div>
+</header>
+<style is:global>
+  .lv-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: var(--lv-bar);
+    background: var(--rm-bg);
+    border-bottom: 1px solid var(--rm-line);
+  }
+
+  .lv-bar__in {
+    height: 100%;
+    max-width: var(--rm-page-max, 1200px);
+    margin: 0 auto;
+    padding: 0 clamp(16px, 4vw, 32px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--rm-space-4);
+  }
+
+  .lv-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    font-size: var(--rm-text-sm);
+  }
+
+  .lv-brand b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lv-logo {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    border-radius: var(--rm-radius-sm);
+    background: var(--rm-ink);
+    color: var(--rm-bg);
+    font-family: var(--rm-font-display);
+    font-weight: var(--rm-weight-display);
+    font-size: 14px;
+    letter-spacing: -0.02em;
+  }
+
+  /* the accent as one small mark on the corner, not the whole tile */
+  .lv-logo::after {
+    content: '';
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    inline-size: 9px;
+    block-size: 9px;
+    border-radius: 50%;
+    background: var(--rm-accent);
+    box-shadow: 0 0 0 2px var(--rm-bg);
+  }
+
+  .lv-bar__r {
+    display: flex;
+    align-items: center;
+    gap: var(--rm-space-3);
+    flex: none;
+  }
+
+  .lv-data {
+    position: relative;
+  }
+
+  .lv-data__sum {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 8px;
+    border-radius: var(--rm-radius-sm);
+    color: var(--rm-ink-3);
+    font-size: var(--rm-text-xs);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .lv-data__sum::-webkit-details-marker {
+    display: none;
+  }
+
+  .lv-data__sum:hover,
+  .lv-data[open] .lv-data__sum {
+    background: var(--rm-surface-2);
+    color: var(--rm-ink);
+  }
+
+  .lv-data__sum:focus-visible {
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 2px;
+  }
+
+  .lv-data[data-mode='error'] .lv-data__sum {
+    color: var(--rm-warn);
+  }
+
+  /* progress newer than the last backup, a week or more since it, nothing syncing it */
+  .lv-data[data-nudge] .lv-data__sum::after {
+    content: '';
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 50%;
+    background: var(--rm-doing);
+  }
+
+  .lv-data__panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 30;
+    inline-size: min(360px, calc(100vw - 32px));
+    display: grid;
+    gap: var(--rm-space-3);
+    font-size: var(--rm-text-sm);
+    box-shadow: var(--rm-shadow-lg);
+  }
+
+  .lv-data__panel p {
+    margin: 0;
+  }
+
+  .lv-data__acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--rm-space-2);
+  }
+
+  .lv-data__note {
+    font-size: var(--rm-text-xs);
+  }
+
+  .lv-data__msg:empty {
+    display: none;
+  }
+
+  .lv-start {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--rm-text-xs);
+    color: var(--rm-ink-3);
+  }
+
+  .lv-start input {
+    font: inherit;
+    font-size: var(--rm-text-sm);
+    color: var(--rm-ink);
+    background: var(--rm-surface);
+    border: 1px solid var(--rm-line-2);
+    border-radius: var(--rm-radius-sm);
+    min-height: 36px;
+    padding: 0 8px;
+    color-scheme: light dark;
+  }
+
+  @media (width <= 760px) {
+    .lv-start span,
+    .lv-save {
+      display: none;
+    }
+  }
+
+  @media (width <= 420px) {
+    .lv-brand b {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,228 @@
+---
+/**
+ * The track rail of the live Roadmap view: one button per lane of the lane map, with the track's
+ * colour, a progress ring and its done/total count. It sticks under the view tabs, a lit pill
+ * slides to the track in view as the map scrolls sideways, and a click brings that track's first
+ * unfinished phase into view. Painted by src/lib/live/rail.ts; without JS it is a plain list.
+ */
+interface Track {
+  name: string;
+  color?: string;
+  total: number;
+}
+interface Props {
+  tracks: Track[];
+}
+const { tracks } = Astro.props;
+---
+
+<nav class="lv-rail" aria-label="Tracks" data-lv-rail>
+  <div class="lv-rail__scroll">
+    <ol class="lv-rail__list">
+      <li class="lv-rail__pill" aria-hidden="true"></li>
+      {tracks.map((t, i) => (
+        <li>
+          <button
+            type="button"
+            class="lv-rail__track"
+            data-lv-track={i}
+            style={t.color ? `--_c:${t.color}` : undefined}
+            aria-current={i === 0 ? 'true' : undefined}
+          >
+            <span class="lv-rail__ring" aria-hidden="true">
+              <span class="rm-mono">{String(i + 1).padStart(2, '0')}</span>
+            </span>
+            <span class="lv-rail__text">
+              <span class="lv-rail__name">{t.name}</span>
+              <span class="lv-rail__count rm-mono">
+                <span data-lv-done>0</span>/{t.total} topics
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  </div>
+</nav>
+
+<style is:global>
+  .lv-rail {
+    position: sticky;
+    top: calc(var(--lv-bar) + 48px);
+    z-index: 18;
+    margin-bottom: var(--rm-space-4);
+    padding-block: var(--rm-space-2);
+    background: linear-gradient(var(--rm-bg) 78%, transparent);
+  }
+
+  .lv-rail__scroll {
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-inline: var(--lv-inset);
+    scroll-padding-inline: var(--lv-inset);
+  }
+
+  .lv-rail__scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lv-rail__list {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    width: max-content;
+    min-width: 100%;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid var(--rm-line);
+    border-radius: calc(var(--rm-radius-sm) + 8px);
+    background: color-mix(in oklab, var(--rm-surface-2) 70%, var(--rm-bg));
+  }
+
+  /* The lit pill under the track in view; rail.ts moves it. */
+  .lv-rail__pill {
+    --_c: var(--rm-accent);
+
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 0;
+    border-radius: calc(var(--rm-radius-sm) + 4px);
+    background: color-mix(in oklab, var(--_c) 13%, var(--rm-surface));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--_c) 55%, transparent),
+      0 6px 22px -10px var(--_c);
+    pointer-events: none;
+    transition:
+      translate 420ms var(--rm-ease-out),
+      width 420ms var(--rm-ease-out),
+      background 300ms,
+      box-shadow 300ms;
+  }
+
+  .lv-rail:not([data-ready]) .lv-rail__pill {
+    display: none;
+  }
+
+  .lv-rail__track {
+    --_c: var(--rm-ink-3);
+
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 6px 14px 6px 8px;
+    border: 0;
+    border-radius: calc(var(--rm-radius-sm) + 4px);
+    background: transparent;
+    color: var(--rm-ink-2);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      color var(--rm-dur-fast),
+      background var(--rm-dur-fast);
+  }
+
+  .lv-rail__track:hover {
+    color: var(--rm-ink);
+    background: color-mix(in oklab, var(--rm-ink) 5%, transparent);
+  }
+
+  .lv-rail__track:active .lv-rail__ring {
+    scale: 0.92;
+  }
+
+  .lv-rail__track:focus-visible {
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 1px;
+  }
+
+  .lv-rail__track[aria-current='true'] {
+    color: var(--rm-ink);
+  }
+
+  .lv-rail[data-ready] .lv-rail__track[aria-current='true']:hover {
+    background: transparent;
+  }
+
+  /* Progress ring in the track colour, the track's number inside. */
+  .lv-rail__ring {
+    --_p: 0;
+
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background:
+      radial-gradient(closest-side, var(--rm-surface) 76%, transparent 78%),
+      conic-gradient(var(--_c) calc(var(--_p) * 1turn), color-mix(in oklab, var(--_c) 22%, var(--rm-line)) 0);
+    transition: scale var(--rm-dur-fast) var(--rm-ease);
+  }
+
+  .lv-rail__ring .rm-mono {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--_c);
+  }
+
+  .lv-rail__track[data-done-all] .lv-rail__ring {
+    background: var(--_c);
+  }
+
+  .lv-rail__track[data-done-all] .lv-rail__ring .rm-mono {
+    color: var(--rm-bg);
+  }
+
+  .lv-rail__text {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .lv-rail__name {
+    font-size: var(--rm-text-sm);
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .lv-rail__count {
+    font-size: 11px;
+    color: var(--rm-ink-3);
+    white-space: nowrap;
+  }
+
+  /* The lane the rail points at: its header lights up for a moment. */
+  .rm-lanes__head[data-lv-flash] {
+    animation: lv-flash 900ms var(--rm-ease-out);
+  }
+
+  @keyframes lv-flash {
+    from {
+      box-shadow: 0 10px 30px -14px var(--_c);
+      background: color-mix(in oklab, var(--_c) 16%, transparent);
+    }
+  }
+
+  @media (width <= 640px) {
+    .lv-rail__track {
+      padding-right: 10px;
+    }
+
+    .lv-rail__count {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lv-rail__pill,
+    .rm-lanes__head[data-lv-flash] {
+      transition: none;
+      animation: none;
+    }
+  }
+</style>

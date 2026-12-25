@@ -1,0 +1,918 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "roadmap-anything/roadmap.schema.json",
+  "title": "Roadmap",
+  "description": "A roadmap-anything study plan, schemaVersion 1. The single source of truth for the roadmap JSON: every field that exists is here, and no other field is allowed. Rules that a schema cannot express (references between ids, prerequisite cycles, track-kind limits, one checkpoint per phase) are checked by scripts/build_roadmap.py. The guide is references/schema.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "title",
+    "schedule",
+    "tracks",
+    "phases",
+    "topics"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Path or URL of this schema, for editors."
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "title": {
+      "$ref": "#/$defs/text",
+      "maxLength": 80,
+      "description": "Page title and heading."
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_]{1,40}$",
+      "description": "Storage key for progress. Default: from the title. Never change it once the page is in use."
+    },
+    "logo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2,
+      "description": "One or two characters for the page bar. Default: the first letter of the title."
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+      "description": "Language of the content (titles, steps, notes), as a BCP 47 tag: 'en', 'ja', 'pt-BR'. Default 'en'. The page's own labels stay English."
+    },
+    "theme": {
+      "$ref": "#/$defs/theme"
+    },
+    "learner": {
+      "$ref": "#/$defs/learner"
+    },
+    "schedule": {
+      "$ref": "#/$defs/schedule"
+    },
+    "labels": {
+      "$ref": "#/$defs/labels"
+    },
+    "tracks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "items": {
+        "$ref": "#/$defs/track"
+      }
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/phase"
+      }
+    },
+    "topics": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/topic"
+      }
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/goal"
+      }
+    },
+    "primaryGoal": {
+      "$ref": "#/$defs/id",
+      "description": "Goal id for the pace cards. Default: the first goal."
+    },
+    "milestones": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/milestone"
+      }
+    },
+    "about": {
+      "$ref": "#/$defs/about"
+    },
+    "notes": {
+      "$ref": "#/$defs/notes"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,40}$"
+    },
+    "ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Plain text: no HTML, no Markdown."
+    },
+    "texts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "day": {
+      "enum": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ]
+    },
+    "lane": {
+      "enum": [
+        "main",
+        "second",
+        "fundamentals",
+        "practice",
+        "write"
+      ]
+    },
+    "hours": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 200,
+      "description": "Estimated hours. 0 (or left out) for a checkpoint, above 0 for every other kind."
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The page look (ui-kit README, Theme). Default: precision, dark.",
+      "properties": {
+        "preset": {
+          "enum": [
+            "precision",
+            "board",
+            "community",
+            "playful"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "light",
+            "dark"
+          ]
+        },
+        "accent": {
+          "enum": [
+            "blue",
+            "teal",
+            "green",
+            "amber",
+            "coral",
+            "ink"
+          ]
+        },
+        "radius": {
+          "enum": [
+            "sharp",
+            "soft",
+            "round"
+          ]
+        },
+        "density": {
+          "enum": [
+            "compact",
+            "comfortable",
+            "spacious"
+          ]
+        },
+        "font": {
+          "enum": [
+            "inter",
+            "nunito",
+            "system",
+            "mono"
+          ]
+        },
+        "depth": {
+          "enum": [
+            "flat",
+            "press"
+          ]
+        }
+      }
+    },
+    "learner": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Answers from the intake. Not shown on the page; kept for later updates.",
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/text",
+          "description": "Where they start: what they know, related skills. Shown in the page header."
+        },
+        "outcome": {
+          "$ref": "#/$defs/text",
+          "description": "What they want to be able to do at the end, in their words."
+        },
+        "hoursPerWeek": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "deadline": {
+          "$ref": "#/$defs/text",
+          "description": "A date or 'no deadline'."
+        },
+        "horizon": {
+          "$ref": "#/$defs/text",
+          "description": "The plan length you agreed on, e.g. 'about 12 months for the core path'."
+        },
+        "learningStyle": {
+          "$ref": "#/$defs/text"
+        },
+        "constraints": {
+          "$ref": "#/$defs/text",
+          "description": "Free only, language, platform, books they own."
+        },
+        "notes": {
+          "$ref": "#/$defs/text",
+          "description": "Anything else from the intake or later decisions."
+        }
+      }
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lane",
+        "hours",
+        "label"
+      ],
+      "properties": {
+        "lane": {
+          "$ref": "#/$defs/lane"
+        },
+        "hours": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 16
+        },
+        "label": {
+          "$ref": "#/$defs/text",
+          "maxLength": 40
+        },
+        "prefer": {
+          "enum": [
+            "learn",
+            "build",
+            "any"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/session"
+      }
+    },
+    "dayHours": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 16
+    },
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "hoursPerDay"
+          ]
+        },
+        {
+          "required": [
+            "week"
+          ]
+        }
+      ],
+      "properties": {
+        "hoursPerDay": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mon": {
+              "$ref": "#/$defs/dayHours"
+            },
+            "tue": {
+              "$ref": "#/$defs/dayHours"
+            },
+            "wed": {
+              "$ref": "#/$defs/dayHours"
+            },
+            "thu": {
+              "$ref": "#/$defs/dayHours"
+            },
+            "fri": {
+              "$ref": "#/$defs/dayHours"
+            },
+            "sat": {
+              "$ref": "#/$defs/dayHours"
+            },
+            "sun": {
+              "$ref": "#/$defs/dayHours"
+            }
+          }
+        },
+        "week": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mon": {
+              "$ref": "#/$defs/sessions"
+            },
+            "tue": {
+              "$ref": "#/$defs/sessions"
+            },
+            "wed": {
+              "$ref": "#/$defs/sessions"
+            },
+            "thu": {
+              "$ref": "#/$defs/sessions"
+            },
+            "fri": {
+              "$ref": "#/$defs/sessions"
+            },
+            "sat": {
+              "$ref": "#/$defs/sessions"
+            },
+            "sun": {
+              "$ref": "#/$defs/sessions"
+            }
+          }
+        },
+        "writeUp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "hours": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 4
+            },
+            "day": {
+              "$ref": "#/$defs/day"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "note": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "laneNames": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "main": {
+              "$ref": "#/$defs/text"
+            },
+            "second": {
+              "$ref": "#/$defs/text"
+            },
+            "fundamentals": {
+              "$ref": "#/$defs/text"
+            },
+            "practice": {
+              "$ref": "#/$defs/text"
+            },
+            "write": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        },
+        "paceRates": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100
+          }
+        },
+        "when": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Time and place of each study day, an if-then plan: '19:30 after dinner, at the desk'.",
+          "properties": {
+            "mon": {
+              "$ref": "#/$defs/text"
+            },
+            "tue": {
+              "$ref": "#/$defs/text"
+            },
+            "wed": {
+              "$ref": "#/$defs/text"
+            },
+            "thu": {
+              "$ref": "#/$defs/text"
+            },
+            "fri": {
+              "$ref": "#/$defs/text"
+            },
+            "sat": {
+              "$ref": "#/$defs/text"
+            },
+            "sun": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "startDate": {
+          "$ref": "#/$defs/date",
+          "description": "The day the plan starts. The page uses it until the person sets 'Started on'. Required when there are breaks."
+        },
+        "breaks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/break"
+          },
+          "description": "Known gaps with no study: holidays, busy weeks. The planner skips these days."
+        }
+      },
+      "dependentRequired": {
+        "breaks": [
+          "startDate"
+        ]
+      }
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goals": {
+          "$ref": "#/$defs/text"
+        },
+        "goal": {
+          "$ref": "#/$defs/text"
+        },
+        "goalsAll": {
+          "$ref": "#/$defs/text"
+        },
+        "kinds": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "learn": {
+              "$ref": "#/$defs/text"
+            },
+            "build": {
+              "$ref": "#/$defs/text"
+            },
+            "study": {
+              "$ref": "#/$defs/text"
+            },
+            "checkpoint": {
+              "$ref": "#/$defs/text"
+            }
+          }
+        },
+        "milestonesRow": {
+          "$ref": "#/$defs/text"
+        },
+        "primaryPath": {
+          "$ref": "#/$defs/text"
+        },
+        "dodBar": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/text",
+          "maxLength": 40
+        },
+        "kind": {
+          "enum": [
+            "foundation",
+            "main",
+            "fundamentals",
+            "practice"
+          ]
+        },
+        "short": {
+          "$ref": "#/$defs/text",
+          "maxLength": 20,
+          "description": "Tab and lane label. Default: name."
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "track",
+        "label",
+        "title",
+        "summary",
+        "definitionOfDone"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "track": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "$ref": "#/$defs/text",
+          "maxLength": 30,
+          "description": "e.g. 'Core 1'."
+        },
+        "title": {
+          "$ref": "#/$defs/text",
+          "maxLength": 80
+        },
+        "summary": {
+          "$ref": "#/$defs/text"
+        },
+        "months": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ],
+          "description": "[start, end], 1-based. Leave out: roadmap.mjs check computes it."
+        },
+        "advanced": {
+          "type": "boolean"
+        },
+        "goals": {
+          "$ref": "#/$defs/ids"
+        },
+        "definitionOfDone": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "description": "3-6 questions answerable aloud without notes."
+        }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title"
+      ],
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://[^\\s]+$",
+          "description": "Checked to exist. Leave out when it cannot be checked."
+        },
+        "note": {
+          "$ref": "#/$defs/text",
+          "description": "Which chapter, episode or part to use; 'paid' when it costs money."
+        }
+      }
+    },
+    "recall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "q",
+        "a"
+      ],
+      "properties": {
+        "q": {
+          "$ref": "#/$defs/text"
+        },
+        "a": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "topic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "phase",
+        "kind",
+        "title",
+        "doneWhen"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "phase": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "learn",
+            "build",
+            "study",
+            "checkpoint"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/text",
+          "maxLength": 80
+        },
+        "hours": {
+          "$ref": "#/$defs/hours"
+        },
+        "tier": {
+          "enum": [
+            "core",
+            "advanced",
+            "optional"
+          ]
+        },
+        "what": {
+          "$ref": "#/$defs/text"
+        },
+        "why": {
+          "$ref": "#/$defs/text"
+        },
+        "prerequisites": {
+          "$ref": "#/$defs/ids"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "outOfScope": {
+          "$ref": "#/$defs/text"
+        },
+        "doneWhen": {
+          "$ref": "#/$defs/text"
+        },
+        "resources": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/resource"
+          }
+        },
+        "goals": {
+          "$ref": "#/$defs/ids"
+        },
+        "usedBy": {
+          "$ref": "#/$defs/ids"
+        },
+        "recall": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/$defs/recall"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "checkpoint"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "hours": {
+            "const": 0
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "hours",
+          "what",
+          "why",
+          "steps"
+        ],
+        "properties": {
+          "hours": {
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    "goal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "why"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/text",
+          "maxLength": 80
+        },
+        "subtitle": {
+          "$ref": "#/$defs/text"
+        },
+        "tag": {
+          "enum": [
+            "Bridge",
+            "Primary",
+            "Secondary",
+            "Stretch",
+            "Goal",
+            "Option",
+            "Longterm"
+          ]
+        },
+        "why": {
+          "$ref": "#/$defs/text"
+        },
+        "meta": {
+          "$ref": "#/$defs/text"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://[^\\s]+$"
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "topics"
+            ],
+            "properties": {
+              "label": {
+                "$ref": "#/$defs/text"
+              },
+              "topics": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/ids"
+                  },
+                  {
+                    "minItems": 1
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "milestone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "afterPhases"
+      ],
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "afterPhases": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ids"
+            },
+            {
+              "minItems": 1
+            }
+          ]
+        }
+      }
+    },
+    "about": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "$ref": "#/$defs/text"
+        },
+        "glossaryTitle": {
+          "$ref": "#/$defs/text"
+        },
+        "glossary": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "$ref": "#/$defs/text"
+              },
+              {
+                "$ref": "#/$defs/text"
+              }
+            ]
+          }
+        },
+        "howTo": {
+          "$ref": "#/$defs/texts"
+        }
+      }
+    },
+    "notes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goals": {
+          "$ref": "#/$defs/text"
+        },
+        "schedule": {
+          "$ref": "#/$defs/text"
+        },
+        "footer": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+      "description": "A calendar date, YYYY-MM-DD."
+    },
+    "break": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/date"
+        },
+        "to": {
+          "$ref": "#/$defs/date",
+          "description": "Last day of the break, inclusive."
+        },
+        "label": {
+          "$ref": "#/$defs/text",
+          "maxLength": 60,
+          "description": "e.g. 'Summer holiday', 'Exam week at work'."
+        }
+      }
+    }
+  }
+}

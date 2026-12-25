@@ -1,0 +1,482 @@
+/* Base + shared primitives. Widgets add their own CSS in @layer rm.components. */
+@layer rm.base {
+  .rm-root,
+  [data-rm-theme] {
+    font-family: var(--rm-font-sans);
+    color: var(--rm-ink);
+    font-size: var(--rm-text-md);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: var(--rm-font-features);
+  }
+
+  .rm-root ::selection {
+    background: var(--rm-accent-glow);
+  }
+
+  /* Icons (components/primitives/Icon.astro) and the sprite they reference. */
+  .rm-icon {
+    flex: none;
+    fill: currentcolor;
+  }
+
+  /* the duotone back layer: each preset sets its strength, and it fills in a little when the
+     thing around the icon is hovered (custom properties reach into the sprite's <use>) */
+  .rm-icon__duo {
+    opacity: calc(var(--rm-icon-duo) + var(--rm-icon-hover, 0));
+    transition: opacity var(--rm-dur) var(--rm-ease-out);
+  }
+
+  :where(a, button, label, summary, [data-rm-open-topic]):hover > .rm-icon {
+    --rm-icon-hover: 0.16;
+  }
+
+  .rm-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+
+  .rm-root {
+    background: var(--rm-bg);
+  }
+
+  .rm-root *,
+  .rm-root *::before,
+  .rm-root *::after {
+    box-sizing: border-box;
+  }
+
+  .rm-root :where(h1, h2, h3, h4) {
+    font-family: var(--rm-font-display);
+    font-weight: var(--rm-weight-display);
+    letter-spacing: var(--rm-tracking-display);
+    line-height: var(--rm-leading-display);
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .rm-root :where(p) {
+    margin: 0;
+    text-wrap: pretty;
+  }
+
+  .rm-root [hidden] {
+    display: none !important;
+  }
+
+  /* Links: the underline sits faint and darkens under the pointer. */
+  .rm-root :where(a) {
+    color: var(--rm-accent-ink);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in oklab, currentcolor 35%, transparent);
+    transition: text-decoration-color var(--rm-dur-fast);
+  }
+
+  .rm-root :where(a):hover {
+    text-decoration-color: currentcolor;
+  }
+
+  .rm-root :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* Text fields. In the base layer, so a widget's own rules (rm.components) always win. */
+  .rm-input {
+    width: 100%;
+    min-height: 40px;
+    padding: var(--rm-space-2) var(--rm-space-3);
+    border: 1px solid var(--rm-line-2);
+    border-radius: var(--rm-radius-sm);
+    background: var(--rm-surface);
+    color: var(--rm-ink);
+    font-size: var(--rm-text-sm);
+    transition:
+      border-color var(--rm-dur-fast),
+      box-shadow var(--rm-dur-fast);
+  }
+
+  .rm-input:hover {
+    border-color: color-mix(in oklab, var(--rm-line-2) 60%, var(--rm-ink-3));
+  }
+
+  .rm-input:focus {
+    outline: none;
+    border-color: var(--rm-accent);
+    box-shadow: 0 0 0 3px var(--rm-accent-glow);
+  }
+
+  .rm-input::placeholder {
+    color: var(--rm-ink-3);
+  }
+
+  textarea.rm-input {
+    resize: vertical;
+  }
+
+  .rm-root :where(:focus-visible) {
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 2px;
+    border-radius: var(--rm-radius-xs);
+  }
+
+  /* Things arrive: a card rises into place when its view first shows (page load, a tab, a
+     sheet). Once per display, never on scroll. */
+  @keyframes rm-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes rm-pop {
+    0% {
+      transform: scale(1);
+    }
+
+    40% {
+      transform: scale(0.86);
+    }
+
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes rm-ping {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--_c) 45%, transparent);
+    }
+
+    70%,
+    100% {
+      box-shadow: 0 0 0 5px color-mix(in oklab, var(--_c) 0%, transparent);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rm-root *,
+    .rm-root *::before,
+    .rm-root *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}
+
+@layer rm.components {
+  /* Card */
+  .rm-card {
+    background: var(--rm-surface);
+    border: var(--rm-border-w) solid var(--rm-line);
+    border-radius: var(--rm-radius-lg);
+    box-shadow:
+      var(--rm-highlight),
+      var(--rm-shadow-sm),
+      0 var(--rm-press-depth) 0 var(--rm-line-2);
+    padding: var(--rm-card-pad, var(--rm-space-5));
+    animation: rm-rise 520ms var(--rm-ease-out) backwards;
+    animation-delay: calc(min(var(--rm-i, 0), 8) * 45ms);
+  }
+
+  .rm-card[data-interactive],
+  a.rm-card {
+    color: inherit;
+    text-decoration: none;
+    transition:
+      transform var(--rm-dur) var(--rm-ease-out),
+      box-shadow var(--rm-dur) var(--rm-ease-out),
+      border-color var(--rm-dur);
+  }
+
+  .rm-card[data-interactive]:hover,
+  a.rm-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--rm-line-2);
+    box-shadow:
+      var(--rm-highlight),
+      var(--rm-shadow-md),
+      0 var(--rm-press-depth) 0 var(--rm-line-2);
+  }
+
+  .rm-card[data-interactive]:active,
+  a.rm-card:active {
+    transform: translateY(0);
+    transition-duration: var(--rm-dur-fast);
+  }
+
+  /* A quiet label over a heading: sentence case, the body face, no tracking. */
+  .rm-eyebrow {
+    font-size: var(--rm-text-sm);
+    font-weight: 550;
+    line-height: 1.35;
+    color: var(--rm-ink-3);
+  }
+
+  .rm-muted {
+    color: var(--rm-ink-2);
+  }
+
+  .rm-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rm-mono {
+    font-family: var(--rm-font-mono);
+    font-size: 0.92em;
+  }
+
+  /* Button */
+  .rm-btn {
+    --_bg: var(--rm-surface);
+    --_ink: var(--rm-ink);
+    --_bd: var(--rm-line-2);
+    --_edge: var(--rm-line-2);
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--rm-space-2);
+    min-height: 36px;
+    padding: 0 var(--rm-space-4);
+    border: var(--rm-border-w) solid var(--_bd);
+    border-radius: var(--rm-radius-md);
+    background: var(--_bg);
+    color: var(--_ink);
+    font-weight: 600;
+    font-size: var(--rm-text-sm);
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow:
+      var(--_hl, var(--rm-highlight)),
+      var(--_lift, var(--rm-shadow-sm)),
+      0 var(--rm-press-depth) 0 var(--_edge);
+    transition:
+      transform var(--rm-dur-fast) var(--rm-ease-out),
+      background-color var(--rm-dur-fast),
+      border-color var(--rm-dur-fast),
+      box-shadow var(--rm-dur-fast);
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  .rm-btn :where(.rm-icon) {
+    transition: transform var(--rm-dur) var(--rm-ease-out);
+  }
+
+  .rm-btn:hover {
+    transform: translateY(-1px);
+    background-color: color-mix(in oklab, var(--_bg) 94%, var(--rm-ink));
+    border-color: color-mix(in oklab, var(--_bd) 80%, var(--rm-ink-3));
+  }
+
+  /* the leading icon nudges forward, the way a play or arrow glyph should */
+  .rm-btn:hover :where(.rm-icon:first-child) {
+    transform: translateX(1px);
+  }
+
+  .rm-btn:active {
+    transform: translateY(calc(var(--rm-press-depth) * 0.75)) scale(0.98);
+    box-shadow:
+      var(--_hl, var(--rm-highlight)),
+      0 calc(var(--rm-press-depth) * 0.25) 0 var(--_edge);
+    transition-duration: 60ms;
+  }
+
+  .rm-btn[data-variant='primary'] {
+    --_bg: var(--rm-accent);
+    --_ink: var(--rm-on-accent);
+    --_bd: color-mix(in oklab, var(--rm-accent) 82%, black);
+    --_edge: color-mix(in oklab, var(--rm-accent) 70%, black);
+    --_hl: inset 0 1px 0 rgb(255 255 255 / 22%);
+    --_lift:
+      0 1px 2px color-mix(in oklab, var(--rm-accent) 30%, transparent),
+      0 4px 12px -4px color-mix(in oklab, var(--rm-accent) 45%, transparent);
+  }
+
+  [data-rm-mode='dark'] .rm-btn[data-variant='primary'] {
+    --_lift: 0 1px 2px rgb(0 0 0 / 40%);
+  }
+
+  .rm-btn[data-variant='primary']:hover {
+    background-color: color-mix(in oklab, var(--rm-accent) 90%, white);
+    border-color: color-mix(in oklab, var(--rm-accent) 82%, black);
+  }
+
+  .rm-btn[data-variant='ghost'] {
+    --_bg: transparent;
+    --_bd: transparent;
+    --_edge: transparent;
+    --_hl: none;
+    --_lift: none;
+  }
+
+  .rm-btn[data-variant='ghost']:hover {
+    background-color: var(--rm-surface-2);
+    border-color: transparent;
+  }
+
+  .rm-btn[data-size='sm'] {
+    min-height: 28px;
+    padding: 0 var(--rm-space-3);
+    font-size: var(--rm-text-xs);
+  }
+
+  .rm-btn[data-size='lg'] {
+    min-height: 44px;
+    padding: 0 var(--rm-space-6);
+    font-size: var(--rm-text-md);
+  }
+
+  /* Badge */
+  .rm-badge {
+    --_c: var(--rm-badge-c, var(--rm-ink-3));
+
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--rm-radius-pill);
+    background: color-mix(in oklab, var(--_c) 12%, var(--rm-surface));
+    color: color-mix(in oklab, var(--_c) 80%, var(--rm-ink));
+    font-size: var(--rm-text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .rm-badge[data-dot]::before {
+    content: '';
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background: var(--_c);
+  }
+
+  /* work in progress breathes: a slow ping on the dot, nothing else moves */
+  .rm-badge[data-tone='doing'][data-dot]::before {
+    animation: rm-ping 2.8s var(--rm-ease-out) infinite;
+  }
+
+  .rm-badge[data-tone='accent'] {
+    --_c: var(--rm-accent);
+  }
+
+  .rm-badge[data-tone='done'] {
+    --_c: var(--rm-done);
+  }
+
+  .rm-badge[data-tone='doing'] {
+    --_c: var(--rm-doing);
+  }
+
+  .rm-badge[data-tone='warn'] {
+    --_c: var(--rm-warn);
+  }
+
+  .rm-badge[data-variant='outline'] {
+    background: transparent;
+    border: 1px solid var(--rm-line-2);
+    color: var(--rm-ink-2);
+  }
+
+  /* Progress bar */
+  .rm-bar {
+    --_v: 0;
+    --_c: var(--rm-bar-c, var(--rm-accent));
+
+    position: relative;
+    block-size: var(--rm-bar-h, 6px);
+    border-radius: var(--rm-radius-pill);
+    background: var(--rm-surface-3);
+    overflow: hidden;
+  }
+
+  .rm-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    inline-size: calc(var(--_v) * 1%);
+    border-radius: inherit;
+    background: var(--_c);
+    transition: inline-size var(--rm-dur-slow) var(--rm-ease-out);
+
+    /* fills from empty when it first appears */
+    @starting-style {
+      inline-size: 0;
+    }
+  }
+
+  /* Check box used by steps, quizzes */
+  .rm-check {
+    appearance: none;
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    margin: 0;
+    border: 1.5px solid var(--rm-line-2);
+    border-radius: calc(var(--rm-radius-xs) + 1px);
+    background: var(--rm-surface);
+    display: grid;
+    place-content: center;
+    cursor: pointer;
+    transition:
+      background var(--rm-dur-fast),
+      border-color var(--rm-dur-fast),
+      transform var(--rm-dur-fast);
+  }
+
+  .rm-check::after {
+    content: '';
+    inline-size: 10px;
+    block-size: 6px;
+    border: 2px solid var(--rm-on-accent);
+    border-block-start: 0;
+    border-inline-end: 0;
+    transform: translateY(-1px) rotate(-45deg) scale(0);
+    transition: transform var(--rm-dur) var(--rm-ease);
+  }
+
+  .rm-check:hover {
+    border-color: color-mix(in oklab, var(--rm-done) 55%, var(--rm-line-2));
+  }
+
+  .rm-check:checked {
+    background: var(--rm-done);
+    border-color: var(--rm-done);
+  }
+
+  /* only a box someone just ticked pops; restored progress stays still */
+  .rm-check:checked:focus {
+    animation: rm-pop 320ms var(--rm-ease-out);
+  }
+
+  .rm-check:checked::after {
+    transform: translateY(-1px) rotate(-45deg) scale(1);
+    border-color: #fff;
+    transition-timing-function: var(--rm-ease-spring);
+    transition-duration: 420ms;
+  }
+
+  .rm-check:active {
+    transform: scale(0.88);
+  }
+
+  .rm-check:focus-visible {
+    outline: none;
+    box-shadow: var(--rm-focus-ring);
+  }
+
+  .rm-sr {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

@@ -1,0 +1,23 @@
+---
+/**
+ * The pages the integration adds (integration/index.mjs): one roadmap at '/', or an index at '/'
+ * and each roadmap at '/<name>/'. The roadmaps come checked from 'virtual:roadmap-kit/roadmaps'.
+ */
+import roadmaps from 'virtual:roadmap-kit/roadmaps';
+import LiveRoadmap from '../src/components/LiveRoadmap.astro';
+import RoadmapIndex from './RoadmapIndex.astro';
+import type { Roadmap } from '../src/lib/roadmap';
+
+export function getStaticPaths() {
+  const names = Object.keys(roadmaps);
+  if (names.length === 1) return [{ params: { slug: undefined }, props: { name: names[0] } }];
+  return [
+    { params: { slug: undefined }, props: { name: null } },
+    ...names.map((n) => ({ params: { slug: n }, props: { name: n } })),
+  ];
+}
+const { name } = Astro.props as { name: string | null };
+const all = roadmaps as Record<string, Roadmap>;
+---
+
+{name ? <LiveRoadmap roadmap={all[name]} /> : <RoadmapIndex roadmaps={all} />}

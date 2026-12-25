@@ -1,0 +1,268 @@
+---
+/** 10 · Timeline — phases as bars across months, grouped by track, with a today line and milestones. */
+import { scopeAttrs, vars, type WidgetBase } from '../../lib/scope';
+interface Bar {
+  id: string;
+  label: string;
+  title?: string;
+  from: number;
+  to: number;
+  pct?: number;
+  color?: string;
+}
+interface Row {
+  id: string;
+  name: string;
+  color?: string;
+  bars: Bar[];
+}
+interface Milestone {
+  label: string;
+  at: number;
+}
+interface Props extends WidgetBase {
+  rows: Row[];
+  months: number;
+  today?: number;
+  milestones?: Milestone[];
+  monthLabel?: (m: number) => string;
+  labelWidth?: string;
+}
+const {
+  rows,
+  months,
+  today,
+  milestones = [],
+  monthLabel = (m: number) => `M${m}`,
+  labelWidth = '160px',
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+---
+
+<div
+  class:list={['rm-card rm-gantt', cls]}
+  style={vars({ '--_months': months, '--_lw': labelWidth }, style)}
+  {...scopeAttrs(theme)}
+>
+  <div class="rm-gantt__scroll">
+    <div class="rm-gantt__grid" role="table" aria-label="Schedule">
+      <div class="rm-gantt__row rm-gantt__row--head" role="row">
+        <span class="rm-gantt__name" role="columnheader">
+          Track
+        </span>
+        <div class="rm-gantt__lane" role="columnheader">
+          {Array.from({ length: months }, (_, i) => (
+            <span class="rm-gantt__month">{monthLabel(i + 1)}</span>
+          ))}
+        </div>
+      </div>
+      {rows.map((r) => (
+        <div class="rm-gantt__row" role="row" style={r.color ? `--_c:${r.color}` : undefined}>
+          <span class="rm-gantt__name" role="rowheader">
+            <i></i>
+            {r.name}
+          </span>
+          <div class="rm-gantt__lane" role="cell">
+            {r.bars.map((b) => (
+              <span
+                class="rm-gantt__bar"
+                data-phase={b.id}
+                title={b.title ?? b.label}
+                style={`grid-column:${b.from} / ${b.to + 1};--_v:${b.pct ?? 0};${b.color ? `--_c:${b.color};` : ''}`}
+              >
+                <span>
+                  {b.label}
+                  {b.title && <small> {b.title}</small>}
+                </span>
+              </span>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div class="rm-gantt__overlay" aria-hidden="true">
+        {milestones.map((m) => (
+          <span
+            class="rm-gantt__ms"
+            data-end={m.at === months || undefined}
+            style={`left:${(m.at / months) * 100}%`}
+          >
+            <b>{m.label}</b>
+          </span>
+        ))}
+        {today !== undefined && (
+          <span class="rm-gantt__today" style={`left:${((today - 1) / months) * 100}%`}>
+            <b>Today</b>
+          </span>
+        )}
+      </div>
+    </div>
+  </div>
+</div>
+<style is:global>
+  @layer rm.components {
+    .rm-gantt {
+      --rm-card-pad: 0;
+
+      overflow: hidden;
+    }
+
+    .rm-gantt__scroll {
+      overflow-x: auto;
+    }
+
+    .rm-gantt__grid {
+      position: relative;
+      min-width: calc(var(--_lw) + var(--_months) * 44px);
+      padding: var(--rm-space-3) var(--rm-space-4) var(--rm-space-6);
+    }
+
+    .rm-gantt__row {
+      --_c: var(--rm-accent);
+
+      display: grid;
+      grid-template-columns: var(--_lw) minmax(0, 1fr);
+      align-items: center;
+      min-height: 44px;
+      border-bottom: 1px solid var(--rm-line);
+    }
+
+    .rm-gantt__row:last-of-type {
+      border-bottom: 0;
+    }
+
+    .rm-gantt__row--head {
+      min-height: 30px;
+    }
+
+    .rm-gantt__name {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--rm-text-sm);
+      font-weight: 600;
+      padding-right: var(--rm-space-3);
+    }
+
+    .rm-gantt__name i {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--_c, var(--rm-ink-3));
+    }
+
+    .rm-gantt__row--head .rm-gantt__name {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+      font-weight: 600;
+    }
+
+    .rm-gantt__lane {
+      position: relative;
+      height: 100%;
+      min-height: inherit;
+      display: grid;
+      grid-template-columns: repeat(var(--_months), 1fr);
+      background-image: linear-gradient(to right, var(--rm-line) 1px, transparent 1px);
+      background-size: calc(100% / var(--_months)) 100%;
+    }
+
+    .rm-gantt__month {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+      padding-left: 6px;
+      align-self: center;
+    }
+
+    /* Phases that share a month occupy separate rows in the same track. */
+    .rm-gantt__lane[role='cell'] {
+      grid-auto-flow: row dense;
+      grid-auto-rows: 28px;
+      row-gap: 4px;
+      padding-block: 8px;
+    }
+
+    .rm-gantt__bar {
+      min-width: 0;
+      margin-inline: 2px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      border-radius: var(--rm-radius-sm);
+      text-align: left;
+      font: inherit;
+      font-size: var(--rm-text-xs);
+      font-weight: 650;
+      white-space: nowrap;
+      color: color-mix(in oklab, var(--_c) 75%, var(--rm-ink));
+      background: linear-gradient(
+        to right,
+        color-mix(in oklab, var(--_c) 34%, var(--rm-surface)) calc(var(--_v) * 1%),
+        color-mix(in oklab, var(--_c) 14%, var(--rm-surface)) 0
+      );
+      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--_c) 40%, transparent);
+    }
+
+    .rm-gantt__bar > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rm-gantt__bar small {
+      font-weight: 500;
+      opacity: 0.8;
+    }
+
+    .rm-gantt__overlay {
+      position: absolute;
+      inset: var(--rm-space-3) var(--rm-space-4) var(--rm-space-4) calc(var(--_lw) + var(--rm-space-4));
+      pointer-events: none;
+    }
+
+    .rm-gantt__ms,
+    .rm-gantt__today {
+      position: absolute;
+      top: 26px;
+      bottom: 0;
+      width: 0;
+      border-left: 2px dashed var(--rm-warn);
+    }
+
+    .rm-gantt__today {
+      border-left: 2px solid var(--rm-ink);
+    }
+
+    .rm-gantt__ms b,
+    .rm-gantt__today b {
+      position: absolute;
+      bottom: -2px;
+      left: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--rm-warn);
+      color: #fff;
+    }
+
+    .rm-gantt__ms:not([data-end]) b {
+      left: 0;
+      transform: translateX(-50%);
+    }
+
+    .rm-gantt__ms[data-end] b {
+      right: 4px;
+      left: auto;
+    }
+
+    .rm-gantt__today b {
+      top: -2px;
+      bottom: auto;
+      background: var(--rm-ink);
+      color: var(--rm-surface);
+    }
+  }
+</style>

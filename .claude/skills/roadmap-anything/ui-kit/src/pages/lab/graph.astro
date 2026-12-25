@@ -1,0 +1,50 @@
+---
+// scratch: a whole roadmap through PathMap, as lanes (default) or as a prerequisite graph (?v=graph).
+// Shows the roadmap in RM_ROADMAP (astro.config.mjs), else the Japanese example.
+import Base from '../../layouts/Base.astro';
+import PathMap from '../../components/widgets/PathMap.astro';
+import raw from 'rm:roadmap';
+import { topicStatus, trackColor, type Roadmap, type Progress } from '../../lib/roadmap';
+const rm = raw as Roadmap;
+// a little fake progress: the first phase done, half of the second started
+const progress: Progress = { steps: {} };
+const [p1, p2] = rm.phases;
+rm.topics.filter((t) => t.phase === p1?.id).forEach((t) => (progress.steps[t.id] = t.steps?.length ?? 1));
+const second = rm.topics.filter((t) => t.phase === p2?.id);
+second
+  .slice(0, Math.ceil(second.length / 2))
+  .forEach((t, i, a) => (progress.steps[t.id] = i < a.length - 1 ? (t.steps?.length ?? 1) : 1));
+const phaseOf = (id: string) => rm.phases.find((p) => p.id === id)!;
+const nodes = rm.topics.map((t) => ({
+  id: t.id,
+  title: t.title,
+  kind: t.kind,
+  hours: t.hours,
+  status: topicStatus(t, progress, rm),
+  color: trackColor(rm, phaseOf(t.phase).track),
+  group: t.phase,
+}));
+const lanes = rm.tracks.map((t) => ({ id: t.id, name: t.short ?? t.name, color: trackColor(rm, t.id) }));
+const groups = rm.phases.map((p) => ({ id: p.id, lane: p.track, label: p.id, title: p.title }));
+const view = Astro.url.searchParams.get('v') ?? 'lanes';
+const edges = rm.topics.flatMap((t) => (t.prerequisites ?? []).map((p) => [p, t.id] as [string, string]));
+const title = `${rm.title}, by prerequisite`;
+---
+
+<Base title="Graph lab" description="scratch">
+  <main style="padding:24px">
+    {view === 'graph' ? (
+      <PathMap layout="graph" label="All tracks" title={title} nodes={nodes} edges={edges} />
+    ) : (
+      <PathMap
+        layout="lanes"
+        label="All tracks"
+        title={title}
+        nodes={nodes}
+        edges={edges}
+        lanes={lanes}
+        groups={groups}
+      />
+    )}
+  </main>
+</Base>

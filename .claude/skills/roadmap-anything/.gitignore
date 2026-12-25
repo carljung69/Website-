@@ -1,0 +1,32 @@
+# OS and editors
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Local tool state (the taste-skill folders hold a Chrome profile and screenshots)
+.taste-skill/
+.claude/settings.local.json
+
+# Node / Astro (ui-kit)
+node_modules/
+ui-kit/dist/
+ui-kit/.astro/
+ui-kit/shots/
+
+# Built pages: rebuild with `node scripts/roadmap.mjs page`
+build/
+
+# Personal roadmaps made with the skill, and local archives (keep them local)
+roadmaps/
+
+# Packaged skill and secrets
+*.skill
+.env
+.env.*
+
+# Local resource confirmations shared by sibling roadmaps
+.roadmap-verified.json
+
+# Local promo video (fframes scene)
+promo/

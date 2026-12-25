@@ -1,0 +1,161 @@
+---
+/** 01 · Roadmap header — title, one-line promise, overall progress and the plan's key facts. */
+import { scopeAttrs, type WidgetBase } from '../../lib/scope';
+interface Stat {
+  label: string;
+  value: string;
+}
+interface Props extends WidgetBase {
+  eyebrow?: string;
+  title: string;
+  lead?: string;
+  pct: number;
+  stats?: Stat[];
+  actions?: { label: string; href: string; primary?: boolean }[];
+  layout?: 'split' | 'stacked';
+}
+const {
+  eyebrow,
+  title,
+  lead,
+  pct,
+  stats = [],
+  actions = [],
+  layout = 'split',
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+---
+
+<header class:list={['rm-header', cls]} data-layout={layout} style={style} {...scopeAttrs(theme)}>
+  <div class="rm-header__main">
+    {eyebrow && <p class="rm-eyebrow">{eyebrow}</p>}
+    <h1 class="rm-header__title">{title}</h1>
+    {lead && <p class="rm-header__lead">{lead}</p>}
+    {actions.length > 0 && (
+      <div class="rm-header__actions">
+        {actions.map((a) => (
+          <a class="rm-btn" data-size="lg" data-variant={a.primary ? 'primary' : undefined} href={a.href}>
+            {a.label}
+          </a>
+        ))}
+      </div>
+    )}
+  </div>
+  <div class="rm-header__side">
+    <div class="rm-header__pct">
+      <span class="rm-header__pctnum rm-num">
+        {pct}
+        <small>%</small>
+      </span>
+      <span class="rm-muted">of core hours done</span>
+    </div>
+    <div
+      class="rm-bar"
+      style={`--_v:${pct}`}
+      role="progressbar"
+      aria-valuenow={pct}
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-label="Overall progress"
+    ></div>
+    {stats.length > 0 && (
+      <dl class="rm-header__stats">
+        {stats.map((s) => (
+          <div>
+            <dt>{s.label}</dt>
+            <dd class="rm-num">{s.value}</dd>
+          </div>
+        ))}
+      </dl>
+    )}
+  </div>
+</header>
+<style is:global>
+  @layer rm.components {
+    .rm-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+      gap: var(--rm-space-8);
+      align-items: end;
+    }
+
+    .rm-header[data-layout='stacked'] {
+      grid-template-columns: 1fr;
+      gap: var(--rm-space-5);
+    }
+
+    .rm-header__main {
+      display: grid;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-header__title {
+      font-size: var(--rm-text-2xl);
+    }
+
+    .rm-header__lead {
+      font-size: var(--rm-text-lg);
+      color: var(--rm-ink-2);
+      max-width: 56ch;
+    }
+
+    .rm-header__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--rm-space-2);
+      margin-top: var(--rm-space-2);
+    }
+
+    .rm-header__side {
+      display: grid;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-header__pct {
+      display: flex;
+      align-items: baseline;
+      gap: var(--rm-space-2);
+    }
+
+    .rm-header__pctnum {
+      font-family: var(--rm-font-display);
+      font-size: 2.5rem;
+      font-weight: var(--rm-weight-display);
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .rm-header__pctnum small {
+      font-size: 0.5em;
+      color: var(--rm-ink-3);
+    }
+
+    .rm-header__stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+      gap: var(--rm-space-3);
+      margin: var(--rm-space-2) 0 0;
+      padding-top: var(--rm-space-3);
+      border-top: 1px solid var(--rm-line);
+    }
+
+    .rm-header__stats dt {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-header__stats dd {
+      margin: 0;
+      font-weight: 650;
+      font-size: var(--rm-text-lg);
+    }
+
+    @media (width <= 760px) {
+      .rm-header {
+        grid-template-columns: 1fr;
+      }
+    }
+  }
+</style>

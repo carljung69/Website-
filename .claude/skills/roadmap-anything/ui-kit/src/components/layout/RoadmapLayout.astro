@@ -1,0 +1,113 @@
+---
+/**
+ * Renders a whole roadmap page from data: sections of widget items, packed into rows by
+ * src/lib/layout.ts. Use this instead of hand-written grids, so any choice of widgets lines up
+ * (rules: ui-kit/LAYOUT.md).
+ *
+ *   <RoadmapLayout widgets={{ 'roadmap-header': RoadmapHeader, … }} header={{ widget: 'roadmap-header', props }} sections={[
+ *     { id: 'today', title: 'Today', items: [{ widget: 'today-panel', props }, { widget: 'review-queue', props }] },
+ *   ]} overlay={[{ widget: 'topic-drawer', props }]}>
+ *     <div slot="tracks">…composite content…</div>
+ *   </RoadmapLayout>
+ *
+ * An item with `slot: 'name'` renders that named slot in its cell.
+ */
+import { pack, type Item, type Cell } from '../../lib/layout';
+
+export interface Section {
+  id: string;
+  title?: string;
+  lead?: string;
+  items: Item[];
+}
+/** A widget component; each takes its own props, which items carry untyped. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type WidgetComponent = (props: any) => any;
+
+interface Props {
+  /** The components this page uses, by widget id (`allWidgets` from ../widgets has them all). */
+  widgets: Record<string, WidgetComponent>;
+  header?: Item;
+  sections: Section[];
+  overlay?: Item[];
+  class?: string;
+}
+const { widgets, header, sections, overlay = [], class: cls } = Astro.props;
+const widgetFor = (id: string) => {
+  const W = widgets[id];
+  if (!W) throw new Error(`RoadmapLayout: no component for widget '${id}'; add it to the widgets prop`);
+  return W;
+};
+
+const packed = sections.map((s) => ({ ...s, rows: pack(s.items) }));
+// Named slots used by items, rendered once each.
+const slotNames = [
+  ...new Set(sections.flatMap((s) => s.items.map((i) => i.slot).filter(Boolean))),
+] as string[];
+const slots: Record<string, string> = {};
+for (const n of slotNames) slots[n] = Astro.slots.has(n) ? await Astro.slots.render(n) : '';
+const cellClass = (main: boolean) => ['rm-cell', main && 'rm-cell--main'];
+const Header = header ? widgetFor(header.widget) : null;
+---
+
+<div class:list={['rm-page', cls]}>
+  {Header && <Header {...header!.props} />}
+  {packed.map((s) => (
+    <section
+      class="rm-section"
+      id={s.id}
+      aria-labelledby={s.title ? `${s.id}-h` : undefined}
+      aria-label={s.title ? undefined : s.id}
+    >
+      {s.title && (
+        <header class="rm-section__head">
+          <h2 id={`${s.id}-h`}>{s.title}</h2>
+          {s.lead && <p class="rm-section__lead">{s.lead}</p>}
+        </header>
+      )}
+      <div class="rm-rows">
+        {s.rows.map((r) => {
+          const render = (c: Cell, main = false) => {
+            if (c.item.slot)
+              return <div class:list={cellClass(main)} data-surface="own" set:html={slots[c.item.slot]} />;
+            const W = widgetFor(c.item.widget);
+            return (
+              <div class:list={cellClass(main)} data-surface={c.surface} data-widget={c.item.widget}>
+                <W {...c.item.props} />
+              </div>
+            );
+          };
+          if (r.pattern === 'collection') {
+            const it = r.cells[0].item,
+              W = widgetFor(it.widget);
+            return (
+              <div class="rm-row" data-pattern="collection">
+                <div class="rm-collection" style={`--_cols:${r.cols}`}>
+                  {(it.items ?? [it.props ?? {}]).map((p) => (
+                    <div class="rm-cell" data-surface={r.cells[0].surface} data-widget={it.widget}>
+                      <W {...p} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          }
+          const rail = r.rail && <div class="rm-rail">{r.rail.map((c) => render(c))}</div>;
+          return (
+            <div class="rm-row" data-pattern={r.pattern}>
+              <div class="rm-row__grid">
+                {r.pattern === 'rail-main' && rail}
+                {r.cells.map((c) => render(c, !!r.rail))}
+                {r.pattern === 'main-rail' && rail}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  ))}
+</div>
+{overlay.map((o) => {
+  const W = widgetFor(o.widget);
+  return <W {...o.props} />;
+})}

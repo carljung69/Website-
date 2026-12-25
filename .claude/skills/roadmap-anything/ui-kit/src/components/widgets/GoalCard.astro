@@ -1,0 +1,189 @@
+---
+/** 14 · Goal card — a goal, its tag and why, and readiness per requirement as bars. */
+import Icon from '../primitives/Icon.astro';
+import { scopeAttrs, type WidgetBase } from '../../lib/scope';
+interface Req {
+  label: string;
+  pct: number;
+  topics?: number;
+}
+interface Props extends WidgetBase {
+  title: string;
+  subtitle?: string;
+  tag?: string;
+  why?: string;
+  meta?: string;
+  requirements: Req[];
+  href?: string;
+}
+const { title, subtitle, tag, why, meta, requirements, href, theme, class: cls, style } = Astro.props;
+const overall = requirements.length
+  ? Math.round(requirements.reduce((s, r) => s + r.pct, 0) / requirements.length)
+  : 0;
+const tagTone: Record<string, string> = {
+  Primary: 'accent',
+  Secondary: 'doing',
+  Stretch: 'warn',
+  Bridge: 'done',
+};
+---
+
+<article class:list={['rm-card rm-goal', cls]} style={style} {...scopeAttrs(theme)}>
+  <header class="rm-goal__head">
+    <span class="rm-goal__icon">
+      <Icon name="target" size={20} />
+    </span>
+    <div class="rm-goal__titles">
+      {tag && (
+        <span class="rm-badge" data-tone={tagTone[tag]}>
+          {tag}
+        </span>
+      )}
+      <h3>{href ? <a href={href}>{title}</a> : title}</h3>
+      {subtitle && <p class="rm-muted">{subtitle}</p>}
+    </div>
+    <div class="rm-goal__score rm-num">
+      <b>{overall}%</b>
+      <span>ready</span>
+    </div>
+  </header>
+  {why && <p class="rm-goal__why">{why}</p>}
+  <ul class="rm-goal__reqs">
+    {requirements.map((r) => (
+      <li>
+        <span class="rm-goal__rl">
+          {r.label}
+          {r.topics !== undefined && (
+            <small>
+              {' '}
+              · {r.topics} topic{r.topics === 1 ? '' : 's'}
+            </small>
+          )}
+        </span>
+        <span class="rm-goal__rv rm-num">{r.pct}%</span>
+        <div
+          class="rm-bar"
+          style={`--_v:${r.pct};--_c:${r.pct >= 100 ? 'var(--rm-done)' : 'var(--rm-accent)'}`}
+          aria-hidden="true"
+        ></div>
+      </li>
+    ))}
+  </ul>
+  {meta && (
+    <p class="rm-goal__meta" data-rm-foot>
+      {meta}
+    </p>
+  )}
+</article>
+<style is:global>
+  @layer rm.components {
+    .rm-goal {
+      display: grid;
+      gap: var(--rm-space-4);
+      align-content: start;
+    }
+
+    .rm-goal__head {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: var(--rm-space-3);
+      align-items: start;
+    }
+
+    .rm-goal__icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--rm-radius-md);
+      display: grid;
+      place-items: center;
+      background: var(--rm-accent-soft);
+      color: var(--rm-accent-ink);
+    }
+
+    .rm-goal__titles {
+      display: grid;
+      gap: 4px;
+      justify-items: start;
+    }
+
+    .rm-goal__titles h3 {
+      font-size: var(--rm-text-lg);
+    }
+
+    .rm-goal__titles h3 a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .rm-goal__titles h3 a:hover {
+      text-decoration: underline;
+    }
+
+    .rm-goal__titles .rm-muted {
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-goal__score {
+      display: grid;
+      justify-items: end;
+      line-height: 1.1;
+    }
+
+    .rm-goal__score b {
+      font-family: var(--rm-font-display);
+      font-size: var(--rm-text-xl);
+      font-weight: var(--rm-weight-display);
+    }
+
+    .rm-goal__score span {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-goal__why {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-2);
+    }
+
+    .rm-goal__reqs {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-goal__reqs li {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px var(--rm-space-2);
+    }
+
+    .rm-goal__reqs .rm-bar {
+      grid-column: 1 / -1;
+    }
+
+    .rm-goal__rl {
+      font-size: var(--rm-text-sm);
+      font-weight: 600;
+    }
+
+    .rm-goal__rl small {
+      color: var(--rm-ink-3);
+      font-weight: 500;
+    }
+
+    .rm-goal__rv {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-2);
+      font-weight: 600;
+    }
+
+    .rm-goal__meta {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+      padding-top: var(--rm-space-3);
+      border-top: 1px solid var(--rm-line);
+    }
+  }
+</style>

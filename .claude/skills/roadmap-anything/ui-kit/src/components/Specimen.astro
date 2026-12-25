@@ -1,0 +1,323 @@
+---
+/** Styleguide frame for one widget: number, name, summary, where to use it, the demo, its props. */
+import type { WidgetMeta } from '../registry';
+interface Props {
+  meta: WidgetMeta;
+  stage?: 'plain' | 'surface' | 'center';
+}
+const { meta, stage = 'plain' } = Astro.props;
+---
+
+<section class="sg-spec" id={meta.id} aria-labelledby={`${meta.id}-h`}>
+  <header class="sg-spec__head">
+    <span class="sg-spec__n rm-mono">{String(meta.n).padStart(2, '0')}</span>
+    <div class="sg-spec__titles">
+      <h2 id={`${meta.id}-h`}>{meta.name}</h2>
+      <p>{meta.summary}</p>
+    </div>
+    <dl class="sg-spec__meta">
+      <div>
+        <dt>Role</dt>
+        <dd class="sg-spec__role" data-role={meta.role}>
+          {meta.role}
+        </dd>
+      </div>
+      <div>
+        <dt>Use for</dt>
+        <dd>{meta.use.join(', ')}</dd>
+      </div>
+      <div class="sg-spec__why">
+        <dt>Why it helps</dt>
+        <dd>{meta.evidence}</dd>
+      </div>
+      <div class="sg-spec__why">
+        <dt>On this device</dt>
+        <dd>{meta.local}</dd>
+      </div>
+    </dl>
+  </header>
+  <div class="sg-spec__stage" data-stage={stage}>
+    <slot />
+  </div>
+  <details class="sg-spec__props">
+    <summary>
+      <span>Props</span>
+      <code class="rm-mono">{meta.file}</code>
+      <span class="sg-spec__data">Data: {meta.data}</span>
+    </summary>
+    <table>
+      <thead>
+        <tr>
+          <th>Prop</th>
+          <th>Type</th>
+          <th>Note</th>
+        </tr>
+      </thead>
+      <tbody>
+        {meta.props.map(([n, t, d]) => (
+          <tr>
+            <td>
+              <code>{n}</code>
+            </td>
+            <td>
+              <code>{t}</code>
+            </td>
+            <td>{d}</td>
+          </tr>
+        ))}
+        <tr>
+          <td>
+            <code>theme</code>
+          </td>
+          <td>
+            <code>ThemeScope</code>
+          </td>
+          <td>Restyle this widget only: preset, mode, accent, radius, density, font, depth</td>
+        </tr>
+        <tr>
+          <td>
+            <code>class</code>, <code>style</code>
+          </td>
+          <td>
+            <code>string</code>
+          </td>
+          <td>Land on the root element</td>
+        </tr>
+      </tbody>
+    </table>
+    {meta.events && (
+      <p class="sg-spec__events">
+        Events:{' '}
+        {meta.events.map((e) => (
+          <code>{e}</code>
+        ))}
+      </p>
+    )}
+  </details>
+</section>
+<style is:global>
+  .sg-spec {
+    display: grid;
+    gap: var(--rm-space-5);
+    padding-block: var(--rm-space-8) var(--rm-space-6);
+    border-top: 1px solid var(--rm-line);
+    scroll-margin-top: 64px;
+  }
+
+  .sg-spec__head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--rm-space-1) var(--rm-space-4);
+    align-items: baseline;
+  }
+
+  .sg-spec__n {
+    font-size: var(--rm-text-sm);
+    color: var(--rm-ink-3);
+  }
+
+  .sg-spec__titles {
+    display: grid;
+    gap: 4px;
+  }
+
+  .sg-spec__titles h2 {
+    font-size: var(--rm-text-xl);
+  }
+
+  .sg-spec__titles p {
+    color: var(--rm-ink-2);
+  }
+
+  .sg-spec__meta {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: 9rem 14rem minmax(0, 1fr);
+    gap: var(--rm-space-4);
+    margin: var(--rm-space-3) 0 0;
+    padding-top: var(--rm-space-3);
+    border-top: 1px dashed var(--rm-line-2);
+    font-size: var(--rm-text-sm);
+  }
+
+  .sg-spec__meta dt {
+    font-size: var(--rm-text-xs);
+    color: var(--rm-ink-3);
+    margin-bottom: 2px;
+  }
+
+  .sg-spec__meta dd {
+    margin: 0;
+    color: var(--rm-ink-2);
+  }
+
+  .sg-spec__meta dd::first-letter {
+    text-transform: uppercase;
+  }
+
+  .sg-spec__role {
+    --_c: var(--rm-ink-3);
+
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    text-transform: capitalize;
+    color: var(--rm-ink) !important;
+  }
+
+  .sg-spec__role::before {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: var(--_c);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--_c) 18%, transparent);
+  }
+
+  .sg-spec__role[data-role='core'] {
+    --_c: var(--rm-done);
+  }
+
+  .sg-spec__role[data-role='support'] {
+    --_c: var(--rm-accent);
+  }
+
+  .sg-spec__why dd {
+    max-width: 62ch;
+  }
+
+  @media (width <= 720px) {
+    .sg-spec__meta {
+      grid-column: 1 / -1;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .sg-spec__why {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .sg-spec__stage {
+    min-width: 0;
+  }
+
+  /* demo stages read as a canvas: a faint dot grid under the widget */
+  .sg-spec__stage[data-stage='surface'],
+  .sg-spec__stage[data-stage='center'] {
+    padding: var(--rm-space-6);
+    border-radius: var(--rm-radius-lg);
+    border: 1px solid var(--rm-line);
+    background:
+      radial-gradient(
+          circle at 1px 1px,
+          color-mix(in oklab, var(--rm-ink) 11%, transparent) 1px,
+          transparent 0
+        )
+        0 0 / 14px 14px,
+      var(--rm-surface-2);
+  }
+
+  .sg-spec__stage[data-stage='center'] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--rm-space-6);
+  }
+
+  .sg-spec__props {
+    border: 1px solid var(--rm-line);
+    border-radius: var(--rm-radius-md);
+    background: var(--rm-surface);
+    font-size: var(--rm-text-sm);
+  }
+
+  .sg-spec__props summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--rm-space-3);
+    padding: var(--rm-space-3) var(--rm-space-4);
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+  }
+
+  .sg-spec__props summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .sg-spec__props summary::before {
+    content: '';
+    inline-size: 6px;
+    block-size: 6px;
+    border: solid var(--rm-ink-3);
+    border-width: 0 1.5px 1.5px 0;
+    rotate: -45deg;
+    transition: rotate var(--rm-dur) var(--rm-ease-out);
+  }
+
+  .sg-spec__props summary:hover::before {
+    border-color: var(--rm-ink);
+  }
+
+  .sg-spec__props[open] summary::before {
+    rotate: 45deg;
+  }
+
+  .sg-spec__props summary code {
+    color: var(--rm-ink-3);
+    font-weight: 500;
+  }
+
+  .sg-spec__data {
+    margin-left: auto;
+    color: var(--rm-ink-3);
+    font-weight: 500;
+    font-size: var(--rm-text-xs);
+  }
+
+  .sg-spec__props table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .sg-spec__props th,
+  .sg-spec__props td {
+    text-align: left;
+    padding: var(--rm-space-2) var(--rm-space-4);
+    border-top: 1px solid var(--rm-line);
+    vertical-align: top;
+  }
+
+  .sg-spec__props th {
+    font-size: var(--rm-text-xs);
+    color: var(--rm-ink-3);
+    font-weight: 600;
+  }
+
+  .sg-spec__props td code {
+    font-family: var(--rm-font-mono);
+    font-size: 12px;
+    color: var(--rm-ink);
+  }
+
+  .sg-spec__props td:nth-child(2) code {
+    color: var(--rm-accent-ink);
+  }
+
+  .sg-spec__events {
+    padding: var(--rm-space-3) var(--rm-space-4);
+    border-top: 1px solid var(--rm-line);
+    color: var(--rm-ink-3);
+    display: flex;
+    gap: var(--rm-space-2);
+    flex-wrap: wrap;
+  }
+
+  .sg-spec__events code {
+    font-family: var(--rm-font-mono);
+    font-size: 12px;
+    color: var(--rm-ink);
+  }
+</style>

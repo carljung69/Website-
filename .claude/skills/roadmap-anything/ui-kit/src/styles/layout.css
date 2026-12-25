@@ -1,0 +1,206 @@
+/*
+ * Page layout (rules: ui-kit/LAYOUT.md). Every page built from the kit uses only these classes
+ * between the page and the widgets, so edges, gutters and heights line up whatever widgets are chosen.
+ *
+ *   .rm-page > .rm-section > .rm-section__head + .rm-rows > .rm-row[data-pattern] > .rm-cell
+ *
+ * One gutter everywhere: between columns, between rows and inside a rail. Rows are containers, so a
+ * row stacks by its own width (inside a narrow panel too), not the window's.
+ */
+@layer rm.layout {
+  .rm-page {
+    --rm-gutter: var(--rm-space-4);
+    --rm-section-gap: calc(var(--rm-space-8) * 1.5);
+
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(var(--rm-page-max, 1200px) + 2 * var(--rm-page-pad, clamp(16px, 4vw, 32px)));
+    margin-inline: auto;
+    padding: var(--rm-space-8) var(--rm-page-pad, clamp(16px, 4vw, 32px)) calc(var(--rm-space-8) * 2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--rm-section-gap);
+  }
+
+  .rm-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--rm-space-5);
+    min-width: 0;
+    scroll-margin-top: var(--rm-space-6);
+  }
+
+  .rm-section__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--rm-space-2) var(--rm-space-4);
+  }
+
+  .rm-section__head h2 {
+    font-size: var(--rm-text-xl);
+  }
+
+  .rm-section__lead {
+    grid-column: 1 / -1;
+    max-width: 65ch;
+    font-size: var(--rm-text-sm);
+    color: var(--rm-ink-2);
+  }
+
+  .rm-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--rm-gutter);
+    min-width: 0;
+  }
+
+  /* Rows: 12 columns, cells stretch to the tallest one, so top and bottom edges line up. */
+  .rm-row {
+    container: rm-row / inline-size;
+    min-width: 0;
+  }
+
+  .rm-row__grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--rm-gutter);
+    align-items: stretch;
+  }
+
+  .rm-row[data-pattern='full'] .rm-cell {
+    grid-column: span 12;
+  }
+
+  .rm-row[data-pattern='main-rail'] .rm-cell--main {
+    grid-column: 1 / span 8;
+  }
+
+  .rm-row[data-pattern='main-rail'] .rm-rail {
+    grid-column: 9 / span 4;
+  }
+
+  .rm-row[data-pattern='rail-main'] .rm-rail {
+    grid-column: 1 / span 4;
+    grid-row: 1;
+  }
+
+  .rm-row[data-pattern='rail-main'] .rm-cell--main {
+    grid-column: 5 / span 8;
+    grid-row: 1;
+  }
+
+  .rm-row[data-pattern='halves'] .rm-cell {
+    grid-column: span 6;
+  }
+
+  .rm-row[data-pattern='thirds'] .rm-cell {
+    grid-column: span 4;
+  }
+
+  /* A rail is a stack whose last widget grows, so the rail ends on the main cell's bottom edge. */
+  .rm-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--rm-gutter);
+    min-width: 0;
+  }
+
+  .rm-rail > .rm-cell:last-child {
+    flex: 1 0 auto;
+  }
+
+  /* Cells: the widget fills its cell. Cards stretch; content stays at the top. */
+  .rm-cell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .rm-cell > * {
+    min-width: 0;
+  }
+
+  .rm-cell > .rm-card {
+    height: 100%;
+    align-content: start;
+  }
+
+  .rm-cell[data-surface='panel'] {
+    background: var(--rm-surface);
+    border: var(--rm-border-w) solid var(--rm-line);
+    border-radius: var(--rm-radius-lg);
+    box-shadow:
+      var(--rm-shadow-sm),
+      0 var(--rm-press-depth) 0 var(--rm-line-2);
+    padding: var(--rm-card-pad, var(--rm-space-5));
+    align-content: start;
+  }
+
+  /* A stretched card keeps its footer on the bottom edge: widgets mark the block with data-rm-foot
+     (a summary line, the main action, "done when"), so extra height reads as space, not a gap. */
+  .rm-cell[data-surface='panel'] > * {
+    height: 100%;
+  }
+
+  .rm-cell :is(.rm-card, [data-surface='panel'] > *):has(> [data-rm-foot]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rm-cell [data-rm-foot] {
+    margin-top: auto;
+  }
+
+  /* Collections: N cards of one widget in equal columns, every card the row's height. */
+  .rm-collection {
+    display: grid;
+    grid-template-columns: repeat(var(--_cols, 3), minmax(0, 1fr));
+    gap: var(--rm-gutter);
+    align-items: stretch;
+  }
+
+  .rm-collection > .rm-cell {
+    grid-column: auto;
+  }
+
+  /* Medium width: thirds become 2 + 1, main + rail becomes main over a row of rail cards. */
+  @container rm-row (max-width: 900px) {
+    .rm-row[data-pattern='thirds'] .rm-cell {
+      grid-column: span 6;
+    }
+
+    .rm-row[data-pattern='thirds'] .rm-cell:last-child {
+      grid-column: span 12;
+    }
+
+    .rm-row:is([data-pattern='main-rail'], [data-pattern='rail-main']) .rm-cell--main {
+      grid-column: 1 / -1;
+      grid-row: auto;
+    }
+
+    .rm-row:is([data-pattern='main-rail'], [data-pattern='rail-main']) .rm-rail {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+
+    .rm-collection {
+      grid-template-columns: repeat(min(var(--_cols, 3), 2), minmax(0, 1fr));
+    }
+  }
+
+  /* Narrow: one column. */
+  @container rm-row (max-width: 640px) {
+    .rm-row__grid > *,
+    .rm-row .rm-cell {
+      grid-column: 1 / -1 !important;
+      grid-row: auto !important;
+    }
+
+    .rm-collection {
+      grid-template-columns: repeat(min(var(--_cols, 3), var(--_cols-narrow, 1)), minmax(0, 1fr));
+    }
+  }
+}

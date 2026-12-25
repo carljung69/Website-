@@ -1,0 +1,90 @@
+{
+  "name": "roadmap-ui-kit",
+  "version": "1.0.0",
+  "description": "Themeable Astro widgets and pages for learning roadmaps (roadmap-anything). An Astro integration that turns roadmaps/<name>/roadmap.json into pages.",
+  "keywords": [
+    "astro-component",
+    "withastro",
+    "astro-integration",
+    "roadmap",
+    "learning"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexeyfls/roadmap-anything.git",
+    "directory": "ui-kit"
+  },
+  "homepage": "https://github.com/alexeyfls/roadmap-anything/tree/main/ui-kit#readme",
+  "bugs": {
+    "url": "https://github.com/alexeyfls/roadmap-anything/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./integration/index.mjs",
+    "./check": "./integration/check.mjs",
+    "./LiveRoadmap.astro": "./src/components/LiveRoadmap.astro",
+    "./widgets/*": "./src/components/widgets/*",
+    "./layout/*": "./src/components/layout/*",
+    "./primitives/*": "./src/components/primitives/*",
+    "./layouts/*": "./src/layouts/*",
+    "./lib/*": "./src/lib/*",
+    "./styles/*": "./src/styles/*",
+    "./registry": "./src/registry.ts",
+    "./schema/*": "./schema/*",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "roadmap-kit": "bin/roadmap-kit.mjs"
+  },
+  "files": [
+    "bin",
+    "integration",
+    "routes",
+    "schema",
+    "src/components",
+    "src/layouts",
+    "src/lib",
+    "src/styles",
+    "src/registry.ts",
+    "src/rm-roadmap.d.ts",
+    "README.md",
+    "LAYOUT.md",
+    "LICENSE",
+    "!src/lib/demo.ts",
+    "!src/lib/demoPage.ts"
+  ],
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check && node scripts/check-schema.mjs && node scripts/test-checkers.mjs && node scripts/test-catch-up.mjs",
+    "build:page": "node scripts/build-page.mjs",
+    "check:schema": "node scripts/check-schema.mjs",
+    "test:checkers": "node scripts/test-checkers.mjs",
+    "prepack": "node scripts/copy-schema.mjs",
+    "prepublishOnly": "npm run check"
+  },
+  "peerDependencies": {
+    "astro": "^7.5.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@phosphor-icons/core": "^2.1.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.12",
+    "astro": "^7.5.1",
+    "typescript": "^6.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

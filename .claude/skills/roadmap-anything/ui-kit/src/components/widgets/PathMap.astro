@@ -1,0 +1,464 @@
+---
+/**
+ * Path map — topics as nodes: done, current, next, locked. Two layouts:
+ *   layout="path"  (default) one phase as a winding single path, in list order;
+ *   layout="graph" a prerequisite graph: rows by depth, an arrow per prerequisite (`edges`),
+ *                  every open topic ringed. Nodes may carry their own `color` (cross-track maps).
+ *                  Reads well up to ~30 topics.
+ *   layout="lanes" a large roadmap: one lane per track (`lanes`), each phase (`groups`) a card of
+ *                  topic rows below the phases it depends on; nodes need `group`. See PathLanes.
+ * Node shape shows the kind: study (learn, study) is a circle, practice (build) a rounded square,
+ * the checkpoint a larger rounded square. In the path layout the header shows the phase's balance of
+ * study and practice hours (`balance`); a phase should alternate the two, not block them
+ * (references/learning-science.md, principles 1 and 2), so they stay on one path.
+ * Clicking a node dispatches `rm:open-topic` (detail: { id }) on document, which TopicDrawer listens to.
+ */
+import Icon from '../primitives/Icon.astro';
+import PathGraph from './PathGraph.astro';
+import PathLanes, { type Lane, type LaneGroup } from './PathLanes.astro';
+import { scopeAttrs, vars, type WidgetBase } from '../../lib/scope';
+import type { Status, TopicKind } from '../../lib/roadmap';
+interface Node {
+  id: string;
+  title: string;
+  kind?: TopicKind;
+  status: Status;
+  hours?: number;
+  color?: string;
+  group?: string;
+}
+interface Props extends WidgetBase {
+  title?: string;
+  label?: string;
+  nodes: Node[];
+  color?: string;
+  amplitude?: number;
+  orientation?: 'vertical' | 'horizontal';
+  layout?: 'path' | 'graph' | 'lanes';
+  /** graph layout: [prerequisite, topic] pairs */
+  edges?: [string, string][];
+  /** graph layout: column width and row gap, px */
+  colWidth?: number;
+  rowHeight?: number;
+  /** lanes layout: tracks, in column order, and phases (each in one lane) */
+  lanes?: Lane[];
+  groups?: LaneGroup[];
+  /** path layout: show study vs practice hours under the title. Default true. */
+  balance?: boolean;
+}
+const {
+  title,
+  label,
+  nodes,
+  color,
+  amplitude = 70,
+  orientation = 'vertical',
+  layout = 'path',
+  edges = [],
+  colWidth,
+  rowHeight,
+  lanes = [],
+  groups = [],
+  balance = true,
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+const step = 96;
+const pos = nodes.map((_, i) => Math.round(Math.sin((i * Math.PI) / 2.2) * amplitude));
+const current = nodes.findIndex((n) => n.status === 'doing' || n.status === 'todo');
+const W = amplitude * 2 + 80,
+  H = (nodes.length - 1) * step + 80;
+const pt = (i: number) =>
+  orientation === 'vertical' ? [W / 2 + pos[i], 40 + i * step] : [40 + i * step, W / 2 + pos[i]];
+let d = '';
+nodes.forEach((_, i) => {
+  const [x, y] = pt(i);
+  if (!i) {
+    d = `M${x},${y}`;
+    return;
+  }
+  const [px, py] = pt(i - 1);
+  d +=
+    orientation === 'vertical'
+      ? ` C${px},${(py + y) / 2} ${x},${(py + y) / 2} ${x},${y}`
+      : ` C${(px + x) / 2},${py} ${(px + x) / 2},${y} ${x},${y}`;
+});
+const doneUpTo = nodes.reduce((a, n, i) => (n.status === 'done' ? i : a), -1);
+const box = orientation === 'vertical' ? { w: W, h: H } : { w: H, h: W };
+const studyH = nodes
+  .filter((n) => n.kind !== 'build' && n.kind !== 'checkpoint')
+  .reduce((a, n) => a + (n.hours ?? 0), 0);
+const practiceH = nodes.filter((n) => n.kind === 'build').reduce((a, n) => a + (n.hours ?? 0), 0);
+const showBalance = balance && layout === 'path' && studyH + practiceH > 0;
+const studyPct = Math.round((studyH / Math.max(1, studyH + practiceH)) * 100);
+---
+
+<section
+  class:list={['rm-path', cls]}
+  data-layout={layout}
+  data-orientation={orientation}
+  style={vars({ '--_c': color }, style)}
+  {...scopeAttrs(theme)}
+>
+  {(title || label || showBalance) && (
+    <header class="rm-path__head">
+      {label && (
+        <span class="rm-badge rm-mono" data-dot>
+          {label}
+        </span>
+      )}
+      {title && <h3>{title}</h3>}
+      {showBalance && (
+        <div
+          class="rm-path__balance"
+          role="img"
+          aria-label={`Study ${studyH} hours, practice ${practiceH} hours`}
+        >
+          <span class="rm-path__bar" style={`--_s:${studyPct}%`} aria-hidden="true"></span>
+          <span class="rm-path__legend rm-num" aria-hidden="true">
+            <span>
+              <i data-shape="study"></i>Study {studyH} h
+            </span>
+            <span>
+              <i data-shape="practice"></i>Practice {practiceH} h
+            </span>
+          </span>
+        </div>
+      )}
+    </header>
+  )}
+  {layout === 'lanes' ? (
+    <PathLanes
+      nodes={nodes.map((n) => ({ ...n, group: n.group ?? '' }))}
+      edges={edges}
+      lanes={lanes}
+      groups={groups}
+    />
+  ) : layout === 'graph' ? (
+    <PathGraph nodes={nodes} edges={edges} colWidth={colWidth} rowHeight={rowHeight} />
+  ) : (
+    <div class="rm-path__canvas" style={`--_w:${box.w}px;height:${box.h}px`}>
+      <svg
+        width="100%"
+        height={box.h}
+        viewBox={`0 0 ${box.w} ${box.h}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path d={d} class="rm-path__rail" vector-effect="non-scaling-stroke" />
+        <path
+          d={d}
+          class="rm-path__rail rm-path__rail--done"
+          vector-effect="non-scaling-stroke"
+          pathLength="1"
+          style={`stroke-dasharray:${nodes.length > 1 ? Math.max(0, doneUpTo + (current > doneUpTo ? 0.5 : 0)) / (nodes.length - 1) : 0} 1`}
+        />
+      </svg>
+      {nodes.map((n, i) => {
+        const [x, y] = pt(i);
+        const icon =
+          n.status === 'done'
+            ? 'check'
+            : n.status === 'locked'
+              ? 'lock'
+              : n.kind === 'checkpoint'
+                ? 'trophy'
+                : n.kind === 'build'
+                  ? 'build'
+                  : n.kind === 'study'
+                    ? 'study'
+                    : 'learn';
+        return (
+          <button
+            type="button"
+            class="rm-path__node"
+            data-status={n.status}
+            data-kind={n.kind ?? 'learn'}
+            data-current={i === current ? '' : undefined}
+            style={`left:calc(${x}px * var(--_k));top:${y}px`}
+            data-rm-open-topic={n.id}
+            aria-label={`${n.title}, ${n.status}`}
+          >
+            <Icon name={icon} size={n.kind === 'checkpoint' ? 24 : 22} stroke={2.25} />
+            <span class="rm-path__label">
+              {n.title}
+              {n.hours ? <small>{n.hours} h</small> : null}
+            </span>
+            {i === current && <span class="rm-path__start">Start</span>}
+          </button>
+        );
+      })}
+    </div>
+  )}
+</section>
+<script>
+  import '../../lib/events';
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-path {
+      --_c: var(--rm-accent);
+      --rm-badge-c: var(--_c);
+      --_k: 1;
+      --_lab: 170px;
+
+      width: 100%;
+      container-type: inline-size;
+      display: grid;
+      justify-items: center;
+      gap: var(--rm-space-4);
+    }
+
+    .rm-path:is([data-layout='graph'], [data-layout='lanes']) {
+      justify-items: stretch;
+    }
+
+    .rm-path__head {
+      display: grid;
+      justify-items: center;
+      gap: var(--rm-space-2);
+      text-align: center;
+    }
+
+    .rm-path__head h3 {
+      font-size: var(--rm-text-lg);
+    }
+
+    .rm-path__balance {
+      display: grid;
+      gap: 6px;
+      justify-items: center;
+      width: min(240px, 100%);
+    }
+
+    .rm-path__bar {
+      width: 100%;
+      height: 6px;
+      border-radius: var(--rm-radius-pill);
+      background: linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--_c) 35%, var(--rm-surface)) 0 var(--_s),
+        var(--_c) var(--_s) 100%
+      );
+    }
+
+    .rm-path__legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px 14px;
+      font-size: var(--rm-text-xs);
+      font-weight: 600;
+      color: var(--rm-ink-2);
+    }
+
+    .rm-path__legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rm-path__legend i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: color-mix(in oklab, var(--_c) 35%, var(--rm-surface));
+      border: 1.5px solid var(--_c);
+    }
+
+    .rm-path__legend i[data-shape='practice'] {
+      border-radius: 3px;
+      background: var(--_c);
+    }
+
+    .rm-path__canvas {
+      position: relative;
+      width: calc(var(--_w) * var(--_k));
+    }
+
+    .rm-path[data-orientation='vertical'] .rm-path__canvas {
+      margin-inline-end: var(--_lab);
+    }
+
+    @container (max-width: 420px) {
+      .rm-path__canvas {
+        --_k: 0.55;
+        --_lab: 140px;
+      }
+
+      .rm-path__label {
+        max-width: 140px;
+      }
+    }
+
+    .rm-path__canvas > svg {
+      position: absolute;
+      inset: 0;
+      overflow: visible;
+    }
+
+    .rm-path__rail {
+      fill: none;
+      stroke: var(--rm-line-2);
+      stroke-width: 6;
+      stroke-linecap: round;
+      stroke-dasharray: 0.1 14;
+    }
+
+    .rm-path__rail--done {
+      stroke: var(--_c);
+      stroke-dasharray: none;
+    }
+
+    .rm-path__node {
+      --_bg: var(--rm-surface);
+      --_ink: var(--rm-ink-3);
+      --_edge: var(--rm-line-2);
+
+      position: absolute;
+      translate: -50% -50%;
+      width: 60px;
+      height: 56px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 2px solid var(--_edge);
+      background: var(--_bg);
+      color: var(--_ink);
+      cursor: pointer;
+      box-shadow: 0 calc(var(--rm-press-depth) + 2px) 0 var(--_edge);
+      transition:
+        transform var(--rm-dur-fast) var(--rm-ease),
+        box-shadow var(--rm-dur-fast);
+    }
+
+    .rm-path__node:hover {
+      transform: translateY(-2px);
+    }
+
+    .rm-path__node:active {
+      transform: translateY(3px);
+      box-shadow: 0 0 0 var(--_edge);
+    }
+
+    .rm-path__node[data-status='done'] {
+      --_bg: var(--_c);
+      --_ink: #fff;
+      --_edge: color-mix(in oklab, var(--_c) 70%, black);
+    }
+
+    .rm-path__node[data-current] {
+      --_bg: var(--rm-surface);
+      --_ink: var(--_c);
+      --_edge: var(--_c);
+    }
+
+    .rm-path__node[data-current]::before {
+      content: '';
+      position: absolute;
+      inset: -9px;
+      border-radius: 50%;
+      border: 3px solid color-mix(in oklab, var(--_c) 35%, transparent);
+      animation: rm-path-pulse 2.8s var(--rm-ease) infinite;
+    }
+
+    .rm-path__node[data-status='locked'] {
+      --_bg: var(--rm-surface-2);
+
+      cursor: default;
+    }
+
+    /* Practice (build) nodes are rounded squares, study nodes circles. */
+    .rm-path__node[data-kind='build'] {
+      width: 56px;
+      border-radius: 30%;
+    }
+
+    .rm-path__node[data-kind='build'][data-current]::before {
+      border-radius: 34%;
+    }
+
+    .rm-path__node[data-kind='checkpoint'] {
+      width: 68px;
+      height: 64px;
+      border-radius: var(--rm-radius-md);
+    }
+
+    .rm-path__node[data-kind='checkpoint']:not([data-status='done']) {
+      --_ink: var(--rm-doing);
+    }
+
+    .rm-path__label {
+      position: absolute;
+      top: 50%;
+      left: calc(100% + 12px);
+      translate: 0 -50%;
+      width: max-content;
+      max-width: var(--_lab);
+      text-align: left;
+      font-size: var(--rm-text-sm);
+      font-weight: 600;
+      color: var(--rm-ink);
+      line-height: 1.25;
+    }
+
+    .rm-path__label small {
+      display: block;
+      color: var(--rm-ink-3);
+      font-weight: 500;
+    }
+
+    .rm-path__node[data-status='locked'] .rm-path__label {
+      color: var(--rm-ink-3);
+    }
+
+    .rm-path__start {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      translate: -50% 0;
+      padding: 3px 10px;
+      border-radius: var(--rm-radius-sm);
+      background: var(--_c);
+      color: #fff;
+      font-size: var(--rm-text-xs);
+      font-weight: 750;
+      animation: rm-path-bob 3s var(--rm-ease) infinite;
+    }
+
+    .rm-path[data-orientation='horizontal'] .rm-path__label {
+      left: 50%;
+      top: calc(100% + 10px);
+      translate: -50% 0;
+      text-align: center;
+      max-width: 110px;
+    }
+
+    @keyframes rm-path-pulse {
+      0%,
+      100% {
+        opacity: 0.9;
+        scale: 1;
+      }
+
+      50% {
+        opacity: 0.25;
+        scale: 1.12;
+      }
+    }
+
+    @keyframes rm-path-bob {
+      0%,
+      100% {
+        translate: -50% 0;
+      }
+
+      50% {
+        translate: -50% -4px;
+      }
+    }
+  }
+</style>

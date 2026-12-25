@@ -1,0 +1,110 @@
+---
+/**
+ * A modal side sheet with a close button. It closes on Esc, the button or a click on the backdrop.
+ * Put each panel in a `<template data-rm-sheet-tpl="id">` whose one element has
+ * `data-rm-sheet-panel="id" hidden`; openPanel() from lib/sheet mounts and shows it.
+ */
+import Icon from './Icon.astro';
+import { scopeAttrs, vars, type WidgetBase } from '../../lib/scope';
+
+interface Props extends WidgetBase {
+  label: string;
+  side?: 'right' | 'left';
+  width?: string;
+  /** Any data-* attributes, to find the sheet from a script. */
+  [data: `data-${string}`]: string | boolean | undefined;
+}
+const { label, side = 'right', width = '520px', theme, class: cls, style, ...rest } = Astro.props;
+---
+
+<dialog
+  class:list={['rm-sheet', cls]}
+  data-side={side}
+  style={vars({ '--_w': width }, style)}
+  aria-label={label}
+  {...scopeAttrs(theme)}
+  {...rest}
+>
+  <div class="rm-sheet__body">
+    <button
+      type="button"
+      class="rm-btn rm-sheet__close"
+      data-variant="ghost"
+      aria-label="Close"
+      data-rm-close
+    >
+      <Icon name="x" size={18} />
+    </button>
+    <slot />
+  </div>
+</dialog>
+<script>
+  import '../../lib/sheet';
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-sheet {
+      margin: 0 0 0 auto;
+      padding: 0;
+      border: 0;
+      max-width: 100vw;
+      max-height: 100dvh;
+      height: 100dvh;
+      width: min(var(--_w), 100vw);
+      background: transparent;
+      color: var(--rm-ink);
+      overflow: visible;
+    }
+
+    .rm-sheet[data-side='left'] {
+      margin: 0 auto 0 0;
+    }
+
+    .rm-sheet::backdrop {
+      background: rgb(10 10 12 / 38%);
+      backdrop-filter: blur(2px);
+    }
+
+    .rm-sheet[open] {
+      animation: rm-sheet-in var(--rm-dur-slow) var(--rm-ease);
+    }
+
+    .rm-sheet[data-side='left'][open] {
+      animation-name: rm-sheet-in-left;
+    }
+
+    .rm-sheet__body {
+      position: relative;
+      height: 100%;
+      overflow: auto;
+      background: var(--rm-surface);
+      border-left: 1px solid var(--rm-line);
+      box-shadow: var(--rm-shadow-lg);
+      padding: var(--rm-space-8) var(--rm-space-6);
+      font-family: var(--rm-font-sans);
+    }
+
+    .rm-sheet__close {
+      position: absolute;
+      top: var(--rm-space-4);
+      right: var(--rm-space-4);
+      width: 40px;
+      min-height: 40px;
+      padding: 0;
+    }
+
+    @keyframes rm-sheet-in {
+      from {
+        transform: translateX(24px);
+        opacity: 0;
+      }
+    }
+
+    @keyframes rm-sheet-in-left {
+      from {
+        transform: translateX(-24px);
+        opacity: 0;
+      }
+    }
+  }
+</style>

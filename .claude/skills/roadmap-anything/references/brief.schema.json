@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "roadmap-anything/brief.schema.json",
+  "title": "Brief",
+  "description": "Legacy input for draft.json folders (references/draft.md). `migrate` folds it into roadmap.json; new plans do not use it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "goal", "start", "time", "output"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "goal": { "$ref": "#/$defs/goal" },
+    "start": { "$ref": "#/$defs/start" },
+    "deadline": {
+      "anyOf": [{ "$ref": "#/$defs/date" }, { "const": "none" }],
+      "description": "The date the outcome is due, or 'none'. Default 'none'."
+    },
+    "time": { "$ref": "#/$defs/time" },
+    "shape": { "$ref": "#/$defs/shape" },
+    "language": { "$ref": "#/$defs/lang", "description": "Language of the roadmap content. Default 'en'." },
+    "output": { "$ref": "#/$defs/output" },
+    "changes": {
+      "type": "array",
+      "description": "Every later change, oldest first, so the plan's history is clear.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["on", "change"],
+        "properties": { "on": { "$ref": "#/$defs/date" }, "change": { "$ref": "#/$defs/text" } }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "description": "Plain text." },
+    "date": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$" },
+    "lang": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$" },
+    "dayHours": { "type": "number", "minimum": 0, "maximum": 16 },
+
+    "goal": {
+      "type": "object", "additionalProperties": false, "required": ["outcome", "type"],
+      "properties": {
+        "outcome": { "$ref": "#/$defs/text", "description": "What they want to be able to do at the end, in their own words." },
+        "type": { "enum": ["career", "exam", "skill", "project", "hobby"], "description": "Shapes the plan: career gets role cards and apply milestones; exam gets the exam date as a milestone and mock exams as checkpoints." },
+        "why": { "$ref": "#/$defs/text", "description": "Why it matters to them, one line. Becomes the goal's why and the reminder when they fall behind." },
+        "targets": {
+          "type": "array", "items": { "$ref": "#/$defs/text" },
+          "description": "Career: target roles or companies, first one first. Exam: the exam and its sections. Project: what they will ship."
+        }
+      }
+    },
+
+    "start": {
+      "type": "object", "additionalProperties": false, "required": ["background"],
+      "properties": {
+        "background": { "$ref": "#/$defs/text", "description": "What they know now and related skills. Default: complete beginner." },
+        "tried": { "$ref": "#/$defs/text", "description": "What they tried before and why it stopped." },
+        "placement": {
+          "type": "array", "minItems": 1, "maxItems": 8,
+          "description": "Results of the short placement check: one entry per area that was checked.",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["area", "level", "evidence"],
+            "properties": {
+              "area": { "$ref": "#/$defs/text" },
+              "level": { "enum": ["new", "partial", "known"], "description": "known: skip (tier optional); partial: keep, shorter; new: full topic." },
+              "evidence": { "$ref": "#/$defs/text", "description": "The question asked and how they answered, in one line." }
+            }
+          }
+        }
+      }
+    },
+
+    "time": {
+      "type": "object", "additionalProperties": false, "required": ["hoursPerWeek", "days"],
+      "properties": {
+        "hoursPerWeek": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+        "days": {
+          "type": "object", "additionalProperties": false, "minProperties": 1,
+          "description": "Hours on each study day; they add up to hoursPerWeek.",
+          "properties": { "mon": { "$ref": "#/$defs/dayHours" }, "tue": { "$ref": "#/$defs/dayHours" }, "wed": { "$ref": "#/$defs/dayHours" }, "thu": { "$ref": "#/$defs/dayHours" }, "fri": { "$ref": "#/$defs/dayHours" }, "sat": { "$ref": "#/$defs/dayHours" }, "sun": { "$ref": "#/$defs/dayHours" } }
+        },
+        "when": {
+          "type": "object", "additionalProperties": false,
+          "description": "Time and place of each study day: '19:30 after dinner, at the desk'.",
+          "properties": { "mon": { "$ref": "#/$defs/text" }, "tue": { "$ref": "#/$defs/text" }, "wed": { "$ref": "#/$defs/text" }, "thu": { "$ref": "#/$defs/text" }, "fri": { "$ref": "#/$defs/text" }, "sat": { "$ref": "#/$defs/text" }, "sun": { "$ref": "#/$defs/text" } }
+        },
+        "startDate": { "$ref": "#/$defs/date" },
+        "breaks": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["from", "to"],
+            "properties": { "from": { "$ref": "#/$defs/date" }, "to": { "$ref": "#/$defs/date" }, "label": { "$ref": "#/$defs/text" } }
+          }
+        }
+      },
+      "dependentRequired": { "breaks": ["startDate"] }
+    },
+
+    "shape": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "learnShare": { "type": "integer", "minimum": 10, "maximum": 90, "description": "Percent of hours for learning (read, watch, study); the rest is building and practice. Default 40." },
+        "formats": { "type": "array", "uniqueItems": true, "items": { "enum": ["reading", "video", "courses", "projects", "teacher", "audio"] }, "description": "Formats they like, best first." },
+        "freeOnly": { "type": "boolean", "description": "Only free resources. Default false: free first, the best paid option noted." },
+        "resourceLanguage": { "$ref": "#/$defs/lang", "description": "Language of the resources, when it differs from the content language." },
+        "owned": { "type": "array", "items": { "$ref": "#/$defs/text" }, "description": "Books, courses or tools they already have." },
+        "tracks": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "fundamentals": { "type": "boolean" }, "practice": { "type": "boolean" } }
+        },
+        "proof": { "type": "array", "uniqueItems": true, "items": { "enum": ["checkpoints", "portfolio", "mockExams", "writeUp"] } }
+      }
+    },
+
+    "output": {
+      "type": "object", "additionalProperties": false, "required": ["type"],
+      "properties": {
+        "type": { "enum": ["page", "artifact", "astro"], "description": "page: one self-contained HTML file, progress in the browser. artifact: the same page published as a Claude artifact, progress synced across devices. astro: an Astro project that depends on the ui-kit package." },
+        "theme": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "preset": { "enum": ["precision", "board", "community", "playful"] },
+            "mode": { "enum": ["light", "dark"] },
+            "accent": { "enum": ["blue", "teal", "green", "amber", "coral", "ink"] },
+            "radius": { "enum": ["sharp", "soft", "round"] },
+            "density": { "enum": ["compact", "comfortable", "spacious"] },
+            "font": { "enum": ["inter", "nunito", "system", "mono"] },
+            "depth": { "enum": ["flat", "press"] }
+          }
+        },
+        "visibility": { "enum": ["private", "public"], "description": "Default private." },
+        "astro": {
+          "type": "object", "additionalProperties": false, "required": ["hosting", "roadmaps"],
+          "properties": {
+            "hosting": { "enum": ["github-pages", "netlify", "vercel", "none"] },
+            "roadmaps": { "enum": ["single", "multiple"], "description": "One roadmap at the site root, or several with an index page." },
+            "dir": { "$ref": "#/$defs/text", "description": "Folder of the project, relative to the working folder." }
+          }
+        }
+      },
+      "if": { "properties": { "type": { "const": "astro" } } },
+      "then": { "required": ["astro"] },
+      "else": { "not": { "required": ["astro"] } }
+    }
+  }
+}

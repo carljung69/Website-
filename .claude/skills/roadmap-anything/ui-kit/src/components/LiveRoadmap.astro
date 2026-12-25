@@ -1,0 +1,245 @@
+---
+/**
+ * A live roadmap page built from the kit: the tabbed views of pageRecipe (src/registry.ts), the
+ * roadmap as PathMap layout="lanes" (as in /lab/graph/), and the client layer
+ * (src/lib/live/) that repaints everything from the progress saved in the browser.
+ * src/pages/roadmap/ renders it for the roadmap file that scripts/build-page.mjs points at.
+ */
+import Base from '../layouts/Base.astro';
+import RoadmapLayout from './layout/RoadmapLayout.astro';
+import RoadmapHeader from './widgets/RoadmapHeader.astro';
+import TodayPanel from './widgets/TodayPanel.astro';
+import CatchUp from './widgets/CatchUp.astro';
+import StreakCard from './widgets/StreakCard.astro';
+import SessionWrap from './live/SessionLog.astro';
+import WeekRhythm from './widgets/WeekRhythm.astro';
+import ReviewQueue from './widgets/ReviewQueue.astro';
+import Timeline from './widgets/Timeline.astro';
+import GoalCard from './widgets/GoalCard.astro';
+import PathMap from './widgets/PathMap.astro';
+import TrackSwitcher from './widgets/TrackSwitcher.astro';
+import WeeklyReview from './widgets/WeeklyReview.astro';
+import TopicDrawer from './widgets/TopicDrawer.astro';
+import LiveBoot from './live/LiveBoot.astro';
+import LiveTopBar from './live/LiveTopBar.astro';
+import CheckpointSheet from './live/CheckpointSheet.astro';
+import TrackRail from './live/TrackRail.astro';
+import { scriptJson } from '../lib/scope';
+import { livePage } from '../lib/livePage';
+import type { Roadmap } from '../lib/roadmap';
+
+interface Props {
+  roadmap: Roadmap;
+  logo?: string;
+}
+const P = livePage(Astro.props.roadmap);
+const logo = Astro.props.logo ?? P.rm.logo ?? P.rm.title.trim().charAt(0).toUpperCase();
+const theme = P.rm.theme ?? { preset: 'precision', mode: 'dark' };
+/** Only the widgets this page renders through RoadmapLayout, so no other widget's CSS ships. */
+const widgets = {
+  'roadmap-header': RoadmapHeader,
+  'today-panel': TodayPanel,
+  'catch-up': CatchUp,
+  'review-queue': ReviewQueue,
+  'streak-card': StreakCard,
+  'session-wrap': SessionWrap,
+  'week-rhythm': WeekRhythm,
+  timeline: Timeline,
+  'goal-card': GoalCard,
+};
+---
+
+<Base
+  title={P.rm.title}
+  description={`${P.rm.title}: tracks, phases and topics with steps, a weekly plan and saved progress.`}
+  theme={theme}
+  persist={false}
+  lang={P.rm.language ?? 'en'}
+>
+  <LiveBoot storageKey={P.key} topics={P.client.topics.map((t) => [t.id, t.steps.length])} />
+
+  <LiveTopBar title={P.rm.title} logo={logo} />
+
+  <main>
+    <TrackSwitcher
+      class="lv-views"
+      variant="underline"
+      name="Views"
+      active="today"
+      tabs={P.views.map((v) =>
+        v.id === 'map' ? { id: v.id, label: v.label, pct: 0 } : { id: v.id, label: v.label },
+      )}
+    >
+      {P.views.map((v) => (
+        <div data-rm-panel={v.id}>
+          <RoadmapLayout widgets={widgets} header={v.header} sections={v.sections}>
+            {v.id === 'today' && (
+              <div slot="check-today" class="rm-card lv-due" data-lv-check-card>
+                <div>
+                  <p class="rm-eyebrow" data-lv-check-label>
+                    Checkpoint
+                  </p>
+                  <h3 data-lv-check-title></h3>
+                </div>
+                <p class="rm-muted" data-lv-check-text></p>
+                <button type="button" class="rm-btn" data-variant="primary" data-rm-foot data-lv-open-quiz="">
+                  Start the checkpoint
+                </button>
+              </div>
+            )}
+            {v.id === 'map' && (
+              <div slot="map" class="lv-map">
+                {P.map.lanes.length > 1 && <TrackRail tracks={P.rail} />}
+                <PathMap
+                  layout="lanes"
+                  nodes={P.map.nodes}
+                  edges={P.map.edges}
+                  lanes={P.map.lanes}
+                  groups={P.map.groups}
+                />
+              </div>
+            )}
+            {v.id === 'plan' && <WeeklyReview slot="review-plan" {...P.weeklyReview} />}
+          </RoadmapLayout>
+        </div>
+      ))}
+    </TrackSwitcher>
+    <footer class="lv-foot rm-muted">{P.rm.notes?.footer}</footer>
+  </main>
+
+  <TopicDrawer {...P.drawer} sessionLog />
+  <CheckpointSheet phases={P.quizPhases} storageKey={P.key} />
+
+  <script type="application/json" id="lv-data" set:html={scriptJson(P.client)} />
+  <script>
+    import '../lib/live/index';
+  </script>
+</Base>
+
+<style is:global>
+  /* Two sticky rows: the bar (fixed height) and the view tabs under it. */
+  :root {
+    --lv-bar: 52px;
+
+    scroll-padding-top: calc(var(--lv-bar) + 56px);
+  }
+
+  .lv-views {
+    gap: 0;
+  }
+
+  .lv-views > .rm-tabs__list {
+    position: sticky;
+    top: var(--lv-bar);
+    z-index: 19;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-self: stretch;
+    max-width: none;
+    padding: 0 max(clamp(16px, 4vw, 32px), calc((100% - var(--rm-page-max, 1200px)) / 2));
+    gap: var(--rm-space-5);
+    background: var(--rm-bg);
+  }
+
+  .lv-views > .rm-tabs__list .rm-tabs__tab {
+    min-height: 48px;
+    flex: none;
+    font-size: var(--rm-text-md);
+  }
+
+  .lv-views > .rm-tabs__panels > [data-rm-panel] > .rm-page {
+    padding-top: var(--rm-space-6);
+  }
+
+  /* Today sections that only show when due. */
+  #due-reviews:not(:has([data-rm-review][data-has-reviews])),
+  #catch-up:not(:has(.rm-catch:not([hidden]))),
+  #due-check:not([data-due]) {
+    display: none;
+  }
+
+  .lv-due {
+    display: grid;
+    gap: var(--rm-space-3);
+    justify-items: start;
+  }
+
+  .lv-due h3 {
+    font-size: var(--rm-text-lg);
+  }
+
+  /* The checkpoint button on a phase card of the map. */
+  .lv-cp {
+    all: unset;
+    cursor: pointer;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    padding: 2px 8px;
+    border-radius: var(--rm-radius-xs);
+    font-size: var(--rm-text-xs);
+    font-weight: 650;
+    color: var(--rm-ink-2);
+    border: 1px solid var(--rm-line-2);
+  }
+
+  .lv-cp:hover {
+    color: var(--rm-ink);
+    border-color: var(--rm-ink-3);
+  }
+
+  .lv-cp:focus-visible {
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 2px;
+  }
+
+  .lv-cp[data-passed] {
+    color: var(--rm-done);
+    border-color: color-mix(in oklab, var(--rm-done) 45%, transparent);
+  }
+
+  .lv-cp[data-due] {
+    color: var(--rm-doing);
+    border-color: var(--rm-doing);
+  }
+
+  /* Let the map scroll to both window edges while keeping its headings inset. */
+  .lv-views .rm-page:has(> #lanes) {
+    --lv-inset: var(--rm-page-pad, clamp(16px, 4vw, 32px));
+
+    max-width: none;
+    padding-inline: 0;
+  }
+
+  .lv-views #lanes > .rm-section__head {
+    margin-inline: max(var(--lv-inset), (100% - var(--rm-page-max, 1200px)) / 2);
+  }
+
+  .lv-map .rm-path__head {
+    padding-inline: var(--lv-inset);
+  }
+
+  .lv-map .rm-lanes {
+    --_inset: max(var(--lv-inset), var(--_gap) / 2, (100% - 1960px) / 2);
+  }
+
+  .lv-views .rm-header {
+    align-items: center;
+    gap: var(--rm-space-4);
+  }
+
+  .lv-views .rm-header__title {
+    font-size: var(--rm-text-xl);
+  }
+
+  .lv-foot {
+    max-width: var(--rm-page-max, 1200px);
+    margin: 0 auto;
+    padding: var(--rm-space-6) 0 64px;
+    font-size: var(--rm-text-sm);
+  }
+</style>

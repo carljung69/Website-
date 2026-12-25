@@ -1,0 +1,71 @@
+{
+  "$schema": "../../references/brief.schema.json",
+  "schemaVersion": 1,
+  "goal": {
+    "outcome": "Pass the JLPT N4 in December",
+    "type": "exam",
+    "why": "To read and talk with my partner's family without a translator.",
+    "targets": [
+      "JLPT N4: vocabulary, grammar and reading, listening"
+    ]
+  },
+  "start": {
+    "background": "Complete beginner. Knows no kana. Likes short daily drills and one longer weekend block.",
+    "tried": "Duolingo for two weeks; stopped because it never got to grammar.",
+    "placement": [
+      {
+        "area": "Kana",
+        "level": "new",
+        "evidence": "Could not read さくら or ねこ."
+      },
+      {
+        "area": "Basic phrases",
+        "level": "partial",
+        "evidence": "Knew greetings and thank you, but no sentence patterns."
+      }
+    ]
+  },
+  "deadline": "none",
+  "time": {
+    "hoursPerWeek": 7,
+    "days": {
+      "mon": 0.5,
+      "tue": 1,
+      "wed": 0.5,
+      "thu": 1,
+      "sat": 2.5,
+      "sun": 1.5
+    },
+    "when": {
+      "mon": "07:30, before work, at the kitchen table",
+      "tue": "After dinner, 19:30, at the desk",
+      "wed": "07:30, before work, at the kitchen table",
+      "thu": "After dinner, 19:30, at the desk",
+      "sat": "10:00 at the library",
+      "sun": "17:00 at home, then the write-up"
+    }
+  },
+  "shape": {
+    "learnShare": 40,
+    "formats": [
+      "video",
+      "reading",
+      "projects"
+    ],
+    "freeOnly": false,
+    "tracks": {
+      "fundamentals": false,
+      "practice": true
+    },
+    "proof": [
+      "checkpoints",
+      "mockExams",
+      "writeUp"
+    ]
+  },
+  "language": "en",
+  "output": {
+    "type": "page",
+    "visibility": "private"
+  }
+}

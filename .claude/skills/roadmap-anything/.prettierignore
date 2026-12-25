@@ -1,0 +1,15 @@
+# Generated, vendored or personal
+node_modules/
+dist/
+.astro/
+build/
+roadmaps/
+ui-kit/schema/
+ui-kit/shots/
+.taste-skill/
+package-lock.json
+
+# Docs keep their hand-aligned tables; roadmap JSON is written by the checker
+*.md
+examples/
+references/*.json

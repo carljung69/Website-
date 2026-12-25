@@ -1,0 +1,804 @@
+{
+  "$schema": "../../references/roadmap.schema.json",
+  "schemaVersion": 1,
+  "title": "Japanese to JLPT N4",
+  "key": "jpN4Roadmap",
+  "learner": {
+    "background": "Complete beginner. Knows no kana. Likes short daily drills and one longer weekend block.",
+    "outcome": "Pass the JLPT N4 in December",
+    "hoursPerWeek": 7,
+    "deadline": "JLPT N4, about 12 months from the start",
+    "learningStyle": "Short daily drills and one longer weekend block"
+  },
+  "schedule": {
+    "hoursPerDay": {
+      "mon": 0.5,
+      "tue": 1,
+      "wed": 0.5,
+      "thu": 1,
+      "sat": 2.5,
+      "sun": 1.5
+    },
+    "writeUp": {
+      "hours": 0.5,
+      "day": "sun",
+      "title": "Write five sentences in Japanese about your week",
+      "note": "Use at least two grammar points from this week."
+    },
+    "laneNames": {
+      "practice": "Drills"
+    },
+    "note": "Short drill sessions keep kana, vocabulary and kanji fresh. The Saturday block is for the main track. If you miss a day, the planner moves the hours to the next sessions.",
+    "when": {
+      "mon": "07:30, before work, at the kitchen table",
+      "tue": "After dinner, 19:30, at the desk",
+      "wed": "07:30, before work, at the kitchen table",
+      "thu": "After dinner, 19:30, at the desk",
+      "sat": "10:00 at the library",
+      "sun": "17:00 at home, then the write-up"
+    },
+    "week": {
+      "mon": [
+        {
+          "lane": "second",
+          "hours": 0.5,
+          "label": "Build session",
+          "prefer": "build"
+        }
+      ],
+      "tue": [
+        {
+          "lane": "second",
+          "hours": 1.0,
+          "label": "Build session",
+          "prefer": "build"
+        }
+      ],
+      "wed": [
+        {
+          "lane": "practice",
+          "hours": 0.5,
+          "label": "Practice",
+          "prefer": "any"
+        }
+      ],
+      "thu": [
+        {
+          "lane": "practice",
+          "hours": 1.0,
+          "label": "Practice",
+          "prefer": "any"
+        }
+      ],
+      "sat": [
+        {
+          "lane": "main",
+          "hours": 2.5,
+          "label": "Reading and exercises",
+          "prefer": "learn"
+        }
+      ],
+      "sun": [
+        {
+          "lane": "main",
+          "hours": 1.0,
+          "label": "Reading and exercises",
+          "prefer": "learn"
+        },
+        {
+          "lane": "write",
+          "hours": 0.5,
+          "label": "Write-up"
+        }
+      ]
+    }
+  },
+  "labels": {
+    "kinds": {
+      "build": "Use it"
+    }
+  },
+  "tracks": [
+    {
+      "id": "start",
+      "name": "Getting started",
+      "kind": "foundation"
+    },
+    {
+      "id": "core",
+      "name": "Grammar and reading",
+      "kind": "main",
+      "short": "Grammar",
+      "description": "Grammar and reading track: textbook chapters, then graded reading"
+    },
+    {
+      "id": "ear",
+      "name": "Listening and speaking",
+      "kind": "main",
+      "short": "Listening",
+      "description": "Listening and speaking track: shadowing, simple conversations, a tutor"
+    },
+    {
+      "id": "drills",
+      "name": "Daily drills",
+      "kind": "practice",
+      "description": "Daily drills: kana, vocabulary and kanji with spaced repetition"
+    }
+  ],
+  "phases": [
+    {
+      "id": "S0",
+      "track": "start",
+      "label": "Start",
+      "title": "Kana and study setup",
+      "summary": "Read both kana scripts and set up a flashcard habit.",
+      "definitionOfDone": [
+        "Can you read all 46 hiragana and 46 katakana without help?",
+        "Which apps and books do you use, and when in the week?"
+      ],
+      "months": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "G1",
+      "track": "core",
+      "label": "Grammar 1",
+      "title": "First sentences (N5 grammar)",
+      "summary": "Basic sentence patterns, verbs and adjectives, so you can read and write simple sentences.",
+      "definitionOfDone": [
+        "How do you use は, が, を, に and で? Give an example of each.",
+        "How do you make the polite past and negative of a verb?",
+        "What is the difference between い and な adjectives?",
+        "Can you introduce yourself in five sentences?"
+      ],
+      "months": [
+        1,
+        5
+      ]
+    },
+    {
+      "id": "G2",
+      "track": "core",
+      "label": "Grammar 2",
+      "title": "Connecting ideas (N4 grammar)",
+      "summary": "The て form, plain form, giving and receiving, and conditionals, for N4 reading.",
+      "definitionOfDone": [
+        "What are three uses of the て form?",
+        "When do you use たら, ば and と?",
+        "How do あげる, くれる and もらう differ?",
+        "Can you read an N4 reading passage and answer its questions in time?"
+      ],
+      "months": [
+        5,
+        10
+      ]
+    },
+    {
+      "id": "L1",
+      "track": "ear",
+      "label": "Listening 1",
+      "title": "Hearing and saying simple Japanese",
+      "summary": "Pitch, sounds and slow, simple dialogues. Speak from the first week.",
+      "definitionOfDone": [
+        "Can you shadow a 30-second beginner dialogue at normal speed?",
+        "Can you understand a slow self-introduction without subtitles?"
+      ],
+      "months": [
+        1,
+        3
+      ]
+    },
+    {
+      "id": "L2",
+      "track": "ear",
+      "label": "Listening 2",
+      "title": "Conversations and N4 listening",
+      "summary": "Real conversations with a tutor and exam-style listening practice.",
+      "definitionOfDone": [
+        "Can you hold a 10-minute conversation about your day?",
+        "What score do you get on a full N4 listening section?"
+      ],
+      "months": [
+        5,
+        10
+      ]
+    },
+    {
+      "id": "D1",
+      "track": "drills",
+      "label": "Drills 1",
+      "title": "Vocabulary and kanji habit",
+      "summary": "Fifteen minutes of spaced repetition on most days, from day 1 to the exam.",
+      "definitionOfDone": [
+        "How many N5 and N4 words do you know in your deck?",
+        "Can you read the 300 kanji of N5 and N4?"
+      ],
+      "months": [
+        1,
+        13
+      ]
+    }
+  ],
+  "topics": [
+    {
+      "id": "hira",
+      "phase": "S0",
+      "kind": "learn",
+      "title": "Hiragana",
+      "hours": 6,
+      "what": "Hiragana is the basic Japanese syllable script: 46 characters plus their voiced forms.",
+      "why": "Every textbook and every N4 text uses it. You cannot start grammar without it.",
+      "steps": [
+        "Learn the first 25 hiragana with mnemonics.",
+        "Learn the other 21 hiragana and the voiced forms.",
+        "Write each character five times from memory.",
+        "Read a page of hiragana-only text aloud."
+      ],
+      "doneWhen": "You read all 46 hiragana aloud in under 2 minutes with no mistakes.",
+      "resources": [
+        {
+          "title": "Tofugu: Learn Hiragana",
+          "url": "https://www.tofugu.com/japanese/learn-hiragana/",
+          "note": "The mnemonic guide."
+        }
+      ],
+      "recall": [
+        {
+          "q": "Read aloud: さくら, ねこ, ひと, つくえ.",
+          "a": "sakura, neko, hito, tsukue."
+        },
+        {
+          "q": "Which two hiragana are easy to mix up with さ, and how do you tell them apart?",
+          "a": "ち and き. ち has no cross stroke; き has two."
+        }
+      ]
+    },
+    {
+      "id": "kata",
+      "phase": "S0",
+      "kind": "learn",
+      "title": "Katakana",
+      "hours": 5,
+      "prerequisites": [
+        "hira"
+      ],
+      "what": "Katakana is the second syllable script, used for foreign words and names.",
+      "why": "Many everyday words are loanwords written in katakana.",
+      "steps": [
+        "Learn the 46 katakana with mnemonics.",
+        "Learn the long vowel mark and small ャ, ュ, ョ.",
+        "Read ten menu items or product names in katakana."
+      ],
+      "doneWhen": "You read all 46 katakana aloud in under 2 minutes.",
+      "resources": [
+        {
+          "title": "Tofugu: Learn Katakana",
+          "url": "https://www.tofugu.com/japanese/learn-katakana/",
+          "note": "The mnemonic guide."
+        }
+      ],
+      "recall": [
+        {
+          "q": "Read aloud: コーヒー, テレビ, パン.",
+          "a": "kōhī, terebi, pan."
+        },
+        {
+          "q": "How do you tell シ from ツ?",
+          "a": "シ strokes rise from the left (like a smile); ツ strokes fall from the top."
+        }
+      ]
+    },
+    {
+      "id": "setup",
+      "phase": "S0",
+      "kind": "build",
+      "title": "Study setup",
+      "hours": 2,
+      "what": "A flashcard app, a textbook and a fixed weekly rhythm.",
+      "why": "A small daily habit is what gets people to N4.",
+      "steps": [
+        "Install Anki on your phone and computer.",
+        "Get the Genki I textbook and its workbook.",
+        "Put your study sessions in your calendar."
+      ],
+      "doneWhen": "Anki syncs between your devices and your sessions are in your calendar.",
+      "resources": [
+        {
+          "title": "Anki",
+          "url": "https://apps.ankiweb.net/",
+          "note": "Free on desktop and Android."
+        },
+        {
+          "title": "Genki textbooks",
+          "url": "https://genki3.japantimes.co.jp/en/intro/",
+          "note": "Paid. Volume I covers N5, volume II covers N4."
+        }
+      ],
+      "recall": [
+        {
+          "q": "Which days and times are your study sessions, and where?",
+          "a": "Check the plan in your calendar: it should match the week rhythm."
+        }
+      ]
+    },
+    {
+      "id": "g1a",
+      "phase": "G1",
+      "kind": "learn",
+      "title": "Genki I, lessons 1 to 6",
+      "hours": 30,
+      "prerequisites": [
+        "hira",
+        "kata"
+      ],
+      "what": "Particles, verbs, adjectives and the polite form.",
+      "why": "These patterns are in every N5 and N4 sentence.",
+      "steps": [
+        "Do lessons 1 and 2 with the workbook.",
+        "Do lessons 3 and 4 with the workbook.",
+        "Do lessons 5 and 6 with the workbook.",
+        "Write ten sentences with the grammar of each lesson.",
+        "Read the reading sections of lessons 1 to 6 aloud."
+      ],
+      "doneWhen": "You finish the workbook pages of lessons 1 to 6 with fewer than 10 % mistakes.",
+      "resources": [
+        {
+          "title": "Genki I",
+          "url": "https://genki3.japantimes.co.jp/en/intro/",
+          "note": "Lessons 1 to 6."
+        },
+        {
+          "title": "Tae Kim's Guide to Learning Japanese",
+          "url": "https://guidetojapanese.org/learn/",
+          "note": "A free second explanation when Genki is not clear."
+        }
+      ],
+      "recall": [
+        {
+          "q": "Say \"I ate sushi yesterday\" politely.",
+          "a": "きのう すしを たべました。"
+        },
+        {
+          "q": "What is the difference between は and が in \"わたしは がくせいです\" and \"だれが がくせいですか\"?",
+          "a": "は marks the topic you talk about; が marks the subject, here the new or asked-for information."
+        },
+        {
+          "q": "Make the polite negative of いきます.",
+          "a": "いきません。"
+        }
+      ]
+    },
+    {
+      "id": "g1b",
+      "phase": "G1",
+      "kind": "learn",
+      "title": "Genki I, lessons 7 to 12",
+      "hours": 30,
+      "prerequisites": [
+        "g1a"
+      ],
+      "what": "The て form, plain form, past tense and short forms.",
+      "why": "Natural Japanese and all of N4 grammar build on these forms.",
+      "steps": [
+        "Do lessons 7 and 8 with the workbook.",
+        "Do lessons 9 and 10 with the workbook.",
+        "Do lessons 11 and 12 with the workbook.",
+        "Make an Anki card for each new grammar point."
+      ],
+      "doneWhen": "You finish the workbook pages of lessons 7 to 12 with fewer than 10 % mistakes.",
+      "resources": [
+        {
+          "title": "Genki I",
+          "url": "https://genki3.japantimes.co.jp/en/intro/",
+          "note": "Lessons 7 to 12."
+        }
+      ]
+    },
+    {
+      "id": "read1",
+      "phase": "G1",
+      "kind": "build",
+      "title": "Graded readers, level 0 and 1",
+      "hours": 10,
+      "prerequisites": [
+        "g1a"
+      ],
+      "what": "Short stories written for learners, with only known grammar.",
+      "why": "Reading a lot of easy text makes grammar automatic.",
+      "steps": [
+        "Read five level 0 stories aloud.",
+        "Read five level 1 stories without a dictionary.",
+        "Write a three-sentence summary of your favorite story."
+      ],
+      "doneWhen": "You read ten graded stories and wrote one summary.",
+      "resources": [
+        {
+          "title": "TADOKU Supporters free books",
+          "url": "https://www.tofugu.com/japanese-learning-resources-database/tadoku-supporters/",
+          "note": "Free PDF readers by level."
+        }
+      ]
+    },
+    {
+      "id": "cp1",
+      "phase": "G1",
+      "kind": "checkpoint",
+      "title": "Checkpoint: N5 practice test",
+      "what": "Take an official N5 sample test under exam timing.",
+      "doneWhen": "You score at least 70 % on the sample test.",
+      "resources": [
+        {
+          "title": "JLPT official sample questions",
+          "url": "https://www.jlpt.jp/e/samples/forlearners.html",
+          "note": "N5 sample."
+        }
+      ]
+    },
+    {
+      "id": "g2a",
+      "phase": "G2",
+      "kind": "learn",
+      "title": "Genki II, lessons 13 to 18",
+      "hours": 32,
+      "prerequisites": [
+        "g1b"
+      ],
+      "what": "Potential form, volitional form, giving and receiving, and conditionals.",
+      "why": "This is most of the N4 grammar list.",
+      "steps": [
+        "Do lessons 13 and 14 with the workbook.",
+        "Do lessons 15 and 16 with the workbook.",
+        "Do lessons 17 and 18 with the workbook.",
+        "Write a short diary entry with the new grammar each week."
+      ],
+      "doneWhen": "You finish the workbook pages of lessons 13 to 18 with fewer than 10 % mistakes.",
+      "resources": [
+        {
+          "title": "Genki II",
+          "url": "https://genki3.japantimes.co.jp/en/intro/",
+          "note": "Lessons 13 to 18."
+        }
+      ]
+    },
+    {
+      "id": "g2b",
+      "phase": "G2",
+      "kind": "learn",
+      "title": "Genki II, lessons 19 to 23",
+      "hours": 26,
+      "prerequisites": [
+        "g2a"
+      ],
+      "what": "Honorifics, passive, causative and the remaining N4 patterns.",
+      "why": "N4 reading passages use these forms.",
+      "steps": [
+        "Do lessons 19 and 20 with the workbook.",
+        "Do lessons 21 to 23 with the workbook.",
+        "Compare your grammar list with an N4 grammar list and study the gaps."
+      ],
+      "doneWhen": "Every point on an N4 grammar list is in your Anki deck or your notes.",
+      "resources": [
+        {
+          "title": "Genki II",
+          "url": "https://genki3.japantimes.co.jp/en/intro/",
+          "note": "Lessons 19 to 23."
+        },
+        {
+          "title": "Bunpro",
+          "url": "https://bunpro.jp/",
+          "note": "Paid. Grammar spaced repetition with an N4 list."
+        }
+      ]
+    },
+    {
+      "id": "read2",
+      "phase": "G2",
+      "kind": "build",
+      "title": "NHK Easy News",
+      "hours": 12,
+      "prerequisites": [
+        "g2a"
+      ],
+      "what": "Real news articles rewritten in simple Japanese, with furigana and audio.",
+      "why": "It is the step from textbook text to real Japanese.",
+      "steps": [
+        "Read one article a week with the audio.",
+        "Look up unknown words and add five to Anki.",
+        "Retell one article in three sentences."
+      ],
+      "doneWhen": "You read twelve articles and retold four of them.",
+      "resources": [
+        {
+          "title": "NHK News Web Easy",
+          "url": "https://tofugu.com/japanese-learning-resources-database/nhk-news-web-easy",
+          "note": "Free. The entry links to the NHK site."
+        }
+      ]
+    },
+    {
+      "id": "cp2",
+      "phase": "G2",
+      "kind": "checkpoint",
+      "title": "Checkpoint: N4 practice test",
+      "what": "Take a full N4 practice test under exam timing.",
+      "doneWhen": "You pass every section of the practice test.",
+      "resources": [
+        {
+          "title": "JLPT official sample questions",
+          "url": "https://www.jlpt.jp/e/samples/forlearners.html",
+          "note": "N4 sample."
+        }
+      ]
+    },
+    {
+      "id": "sounds",
+      "phase": "L1",
+      "kind": "learn",
+      "title": "Sounds and pitch accent basics",
+      "hours": 6,
+      "prerequisites": [
+        "hira"
+      ],
+      "what": "Japanese vowels, long sounds, small つ and pitch accent.",
+      "why": "Clear sounds make you easier to understand from the start.",
+      "steps": [
+        "Learn the five vowels and long vowels with audio.",
+        "Practice small つ and ん with minimal pairs.",
+        "Learn what pitch accent is with ten common words.",
+        "Record yourself and compare with the audio."
+      ],
+      "doneWhen": "A recording of you reading ten words matches the audio for long vowels and small つ.",
+      "resources": [
+        {
+          "title": "Tofugu: Japanese pronunciation",
+          "url": "https://www.tofugu.com/japanese/japanese-pronunciation/",
+          "note": "The guide to sounds."
+        }
+      ],
+      "recall": [
+        {
+          "q": "Say おばさん and おばあさん. What changes the meaning?",
+          "a": "The long vowel: おばあさん (grandmother) holds the あ for two beats."
+        },
+        {
+          "q": "How long is the small っ in きって?",
+          "a": "One full beat of silence before the t."
+        }
+      ]
+    },
+    {
+      "id": "shadow",
+      "phase": "L1",
+      "kind": "build",
+      "title": "Shadowing beginner dialogues",
+      "hours": 14,
+      "prerequisites": [
+        "sounds"
+      ],
+      "what": "Repeat audio right after the speaker, at the same speed.",
+      "why": "It trains listening and speaking together.",
+      "steps": [
+        "Choose the dialogues of your current Genki lesson.",
+        "Listen three times while you read.",
+        "Shadow with the text, then without it.",
+        "Record the last try every week."
+      ],
+      "doneWhen": "You shadow a 30-second dialogue at full speed without the text.",
+      "resources": [
+        {
+          "title": "Genki audio",
+          "url": "https://genki3.japantimes.co.jp/en/intro/",
+          "note": "The OTO Navi app has the textbook audio."
+        }
+      ]
+    },
+    {
+      "id": "tutor",
+      "phase": "L2",
+      "kind": "build",
+      "title": "Weekly tutor conversations",
+      "hours": 20,
+      "prerequisites": [
+        "g1b",
+        "shadow"
+      ],
+      "what": "A 30-minute conversation each week with a tutor.",
+      "why": "Speaking only gets better when you speak with a person.",
+      "steps": [
+        "Book a trial lesson with two tutors and keep one.",
+        "Prepare three topics before each lesson.",
+        "Write down new phrases after each lesson and add them to Anki.",
+        "Every fourth lesson, record a 5-minute talk about your month."
+      ],
+      "doneWhen": "You have had 20 lessons and can talk about your day for 10 minutes.",
+      "resources": [
+        {
+          "title": "italki",
+          "url": "https://www.italki.com/",
+          "note": "Paid tutor lessons."
+        }
+      ]
+    },
+    {
+      "id": "listen4",
+      "phase": "L2",
+      "kind": "learn",
+      "title": "N4 listening practice",
+      "hours": 12,
+      "prerequisites": [
+        "g2a"
+      ],
+      "what": "Exam-style listening questions with short dialogues.",
+      "why": "The listening section has its own question types and speed.",
+      "steps": [
+        "Learn the four N4 listening question types.",
+        "Do one listening practice set a week.",
+        "Listen again with the script and mark what you missed."
+      ],
+      "doneWhen": "You score at least 70 % on two listening practice sets in a row.",
+      "resources": [
+        {
+          "title": "JLPT official sample questions",
+          "url": "https://www.jlpt.jp/e/samples/forlearners.html",
+          "note": "Listening samples with audio."
+        }
+      ]
+    },
+    {
+      "id": "vocab",
+      "phase": "D1",
+      "kind": "build",
+      "title": "N5 and N4 vocabulary deck",
+      "hours": 40,
+      "what": "About 1,500 words with spaced repetition, 10 new words a day.",
+      "why": "Vocabulary is the biggest part of the exam.",
+      "steps": [
+        "Add the vocabulary of each Genki lesson when you start it.",
+        "Do your reviews every day before new cards.",
+        "Keep new cards at 10 a day.",
+        "Each month, delete or fix cards you keep failing."
+      ],
+      "doneWhen": "Your deck has the N5 and N4 words and your review accuracy is above 85 %.",
+      "resources": [
+        {
+          "title": "Anki",
+          "url": "https://apps.ankiweb.net/",
+          "note": "Use the deck that comes with your textbook or build your own."
+        }
+      ]
+    },
+    {
+      "id": "kanji",
+      "phase": "D1",
+      "kind": "build",
+      "title": "The 300 kanji of N5 and N4",
+      "hours": 40,
+      "prerequisites": [
+        "hira"
+      ],
+      "what": "About 300 kanji with their common readings and words.",
+      "why": "N4 reading uses these kanji without furigana.",
+      "steps": [
+        "Learn the kanji of each Genki lesson with their words.",
+        "Write each new kanji three times.",
+        "Review kanji with spaced repetition every day.",
+        "Read a page of your textbook and circle every kanji you cannot read."
+      ],
+      "doneWhen": "You read the words of the N4 kanji list with 90 % accuracy.",
+      "resources": [
+        {
+          "title": "WaniKani",
+          "url": "https://www.wanikani.com/",
+          "note": "Paid after level 3. Use levels 1 to 10."
+        }
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "id": "N4",
+      "title": "Pass the JLPT N4",
+      "subtitle": "The exam in December",
+      "tag": "Primary",
+      "why": "This is the outcome of the plan. Book the exam when the N5 checkpoint is done.",
+      "requirements": [
+        {
+          "label": "Grammar",
+          "topics": [
+            "g1a",
+            "g1b",
+            "g2a",
+            "g2b"
+          ]
+        },
+        {
+          "label": "Vocabulary and kanji",
+          "topics": [
+            "vocab",
+            "kanji"
+          ]
+        },
+        {
+          "label": "Reading",
+          "topics": [
+            "read1",
+            "read2"
+          ]
+        },
+        {
+          "label": "Listening",
+          "topics": [
+            "listen4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "talk",
+      "title": "Hold a simple conversation",
+      "subtitle": "With a tutor or a friend",
+      "tag": "Secondary",
+      "why": "The exam does not test speaking. This goal keeps the plan useful for real life.",
+      "requirements": [
+        {
+          "label": "Sounds",
+          "topics": [
+            "sounds",
+            "shadow"
+          ]
+        },
+        {
+          "label": "Conversation",
+          "topics": [
+            "tutor"
+          ]
+        }
+      ]
+    }
+  ],
+  "primaryGoal": "N4",
+  "milestones": [
+    {
+      "label": "Book the exam",
+      "afterPhases": [
+        "G1"
+      ]
+    },
+    {
+      "label": "Exam ready",
+      "afterPhases": [
+        "G2",
+        "L2"
+      ]
+    }
+  ],
+  "about": {
+    "summary": "Tools and how to use the plan",
+    "glossaryTitle": "Tools",
+    "glossary": [
+      [
+        "Anki",
+        "Free flashcards with spaced repetition. Your daily drills run here."
+      ],
+      [
+        "Genki",
+        "The textbook series that the grammar track follows."
+      ],
+      [
+        "Furigana",
+        "Small kana above kanji that show how to read them."
+      ]
+    ],
+    "howTo": [
+      "Set your start date in the Today panel.",
+      "Do the session that the Today panel shows. Tick each step when you finish it.",
+      "Do your Anki reviews every day, also on rest days.",
+      "Before you leave a phase, answer its Definition of done questions aloud."
+    ]
+  },
+  "notes": {
+    "footer": "Hours are estimates for a complete beginner. Paid resources are marked."
+  }
+}

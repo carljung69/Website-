@@ -1,0 +1,380 @@
+---
+/**
+ * Session wrap-up — one minute at the end of a session:
+ *   1. write from memory what you did or learned (recall, not rereading),
+ *   2. log the time you really spent (progress monitoring; feeds the pace forecast),
+ *   3. say how hard it was (too easy: skip ahead; too hard: go back a step),
+ *   4. write where you will start next time (the next session has no start-up cost).
+ * (references/learning-science.md, principles 1, 4, 5, 7.)
+ *
+ * Saves to `<storageKey>:log` (array of entries) and adds the hours to `<storageKey>:activity`
+ * (ISO date → hours, the streak and weekly review source). Emits `rm:session` with the entry.
+ * Local first: there is no server to correct a slip, so a logged session can be undone right
+ * after (removes the entry and its hours; emits `rm:session-undone` with the entry).
+ */
+import Icon from '../primitives/Icon.astro';
+import { scopeAttrs, vars, type WidgetBase } from '../../lib/scope';
+interface Props extends WidgetBase {
+  topic: string;
+  topicId?: string;
+  /** Planned hours for this session; the time field starts here. */
+  hours: number;
+  /** The step after the one you were on; prefilled as "start next time". */
+  nextStep?: string;
+  date?: string;
+  storageKey?: string;
+  color?: string;
+}
+const {
+  topic,
+  topicId,
+  hours,
+  nextStep = '',
+  date,
+  storageKey = 'rm-kit',
+  color,
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+const uid = `rm-wrap-${Math.random().toString(36).slice(2, 8)}`;
+const feels = [
+  { id: 'easy', label: 'Too easy' },
+  { id: 'right', label: 'About right' },
+  { id: 'hard', label: 'Too hard' },
+];
+---
+
+<form
+  class:list={['rm-card rm-wrap', cls]}
+  data-rm-wrap
+  data-key={storageKey}
+  data-topic={topicId ?? topic}
+  data-date={date}
+  style={vars({ '--_c': color }, style)}
+  aria-label="Wrap up the session"
+  {...scopeAttrs(theme)}
+>
+  <header class="rm-wrap__head">
+    <div>
+      <p class="rm-eyebrow">Wrap up · 1 minute</p>
+      <h3>{topic}</h3>
+    </div>
+    <Icon name="flag" size={20} />
+  </header>
+
+  <div class="rm-wrap__field">
+    <label for={`${uid}-recall`}>Without looking: what did you do or learn?</label>
+    <textarea
+      class="rm-input"
+      id={`${uid}-recall`}
+      name="recall"
+      rows="3"
+      placeholder="Two or three lines from memory. Gaps here are what to look at first next time."
+    ></textarea>
+  </div>
+
+  <div class="rm-wrap__row">
+    <div class="rm-wrap__field">
+      <label for={`${uid}-hours`}>Time spent</label>
+      <span class="rm-wrap__hours">
+        <input
+          class="rm-input"
+          id={`${uid}-hours`}
+          name="hours"
+          type="number"
+          min="0"
+          max="12"
+          step="0.25"
+          value={hours}
+          inputmode="decimal"
+        />{' '}
+        h
+      </span>
+    </div>
+    <fieldset class="rm-wrap__field rm-wrap__feel">
+      <legend>How hard was it?</legend>
+      <div class="rm-wrap__seg">
+        {feels.map((f) => (
+          <label>
+            <input type="radio" name="feel" value={f.id} checked={f.id === 'right'} />
+            <span>{f.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  </div>
+  <p class="rm-wrap__tip rm-muted" data-tip="easy" hidden>
+    If the whole topic feels easy, try its “Done when” now. If you pass it, mark the topic done and move on.
+  </p>
+  <p class="rm-wrap__tip rm-muted" data-tip="hard" hidden>
+    Go back one step next time, or look for a worked example of this before trying it yourself.{' '}
+    {topicId && (
+      <button type="button" class="rm-wrap__link" data-rm-open-topic={topicId}>
+        See the topic’s resources
+      </button>
+    )}
+  </p>
+
+  <div class="rm-wrap__field">
+    <label for={`${uid}-next`}>Where will you start next time?</label>
+    <input
+      class="rm-input"
+      id={`${uid}-next`}
+      name="next"
+      type="text"
+      value={nextStep}
+      placeholder="The first thing you will do when you sit down"
+    />
+  </div>
+
+  <div class="rm-wrap__foot" data-rm-foot>
+    <button type="submit" class="rm-btn" data-variant="primary">
+      <Icon name="check" size={14} stroke={2.5} /> Log the session
+    </button>
+    <p class="rm-wrap__saved" role="status">
+      <span data-rm-wrap-saved></span>
+      <button type="button" class="rm-wrap__link" data-rm-wrap-undo hidden>
+        <Icon name="undo" size={12} /> Undo
+      </button>
+    </p>
+  </div>
+</form>
+<script>
+  import '../../lib/events';
+  import { today } from '../../lib/dates';
+  import { load, save } from '../../lib/store';
+  document.querySelectorAll<HTMLFormElement>('form[data-rm-wrap]').forEach((form) => {
+    const tips = form.querySelectorAll<HTMLElement>('[data-tip]');
+    const feel = () => form.querySelector<HTMLInputElement>('input[name=feel]:checked')?.value ?? 'right';
+    const showTip = () => tips.forEach((t) => (t.hidden = t.dataset.tip !== feel()));
+    form.querySelectorAll('input[name=feel]').forEach((r) => r.addEventListener('change', showTip));
+    const saved = form.querySelector<HTMLElement>('[data-rm-wrap-saved]')!;
+    const undo = form.querySelector<HTMLButtonElement>('[data-rm-wrap-undo]')!;
+    type Entry = { date: string; topic?: string; hours: number; recall: string; feel: string; next: string };
+    let last: Entry | null = null;
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const date = form.dataset.date || today();
+      const hours = Math.max(0, Number(fd.get('hours')) || 0);
+      const entry: Entry = {
+        date,
+        topic: form.dataset.topic,
+        hours,
+        recall: String(fd.get('recall') ?? '').trim(),
+        feel: feel(),
+        next: String(fd.get('next') ?? '').trim(),
+      };
+      const k = form.dataset.key;
+      save(`${k}:log`, [...load<unknown[]>(`${k}:log`, []), entry]);
+      const act = load<Record<string, number>>(`${k}:activity`, {});
+      act[date] = Math.round(((act[date] ?? 0) + hours) * 100) / 100;
+      save(`${k}:activity`, act);
+      last = entry;
+      document.dispatchEvent(new CustomEvent('rm:session', { detail: entry }));
+      saved.textContent = `Logged ${hours} h on this device.${entry.next ? ` Next time: ${entry.next}` : ''}`;
+      undo.hidden = false;
+      form.toggleAttribute('data-saved', true);
+    });
+    undo.addEventListener('click', () => {
+      if (!last) return;
+      const k = form.dataset.key,
+        e = last,
+        same = JSON.stringify(e);
+      const log = load<unknown[]>(`${k}:log`, []);
+      const i = log.map((x) => JSON.stringify(x)).lastIndexOf(same);
+      if (i >= 0) log.splice(i, 1);
+      save(`${k}:log`, log);
+      const act = load<Record<string, number>>(`${k}:activity`, {});
+      const h = Math.round(((act[e.date] ?? 0) - e.hours) * 100) / 100;
+      if (h > 0) act[e.date] = h;
+      else delete act[e.date];
+      save(`${k}:activity`, act);
+      last = null;
+      document.dispatchEvent(new CustomEvent('rm:session-undone', { detail: e }));
+      saved.textContent = 'Undone. Nothing was logged.';
+      undo.hidden = true;
+      form.toggleAttribute('data-saved', false);
+    });
+  });
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-wrap {
+      --_c: var(--rm-accent);
+
+      display: grid;
+      gap: var(--rm-space-4);
+      align-content: start;
+    }
+
+    .rm-wrap__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: var(--rm-space-3);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-wrap__head h3 {
+      font-size: var(--rm-text-lg);
+      margin-top: 2px;
+      color: var(--rm-ink);
+    }
+
+    .rm-wrap__field {
+      display: grid;
+      gap: var(--rm-space-1);
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .rm-wrap__field > label,
+    .rm-wrap__field > legend {
+      font-size: var(--rm-text-sm);
+      font-weight: 600;
+      padding: 0;
+    }
+
+    .rm-wrap__field > legend {
+      margin-bottom: var(--rm-space-1);
+    }
+
+    .rm-wrap__row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--rm-space-4);
+      align-items: end;
+    }
+
+    .rm-wrap__hours {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--rm-space-2);
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-2);
+    }
+
+    .rm-wrap__hours input {
+      width: 5.5em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rm-wrap__seg {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 3px;
+      gap: 3px;
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-surface-2);
+      border: 1px solid var(--rm-line);
+    }
+
+    .rm-wrap__seg label {
+      position: relative;
+    }
+
+    .rm-wrap__seg input {
+      position: absolute;
+      opacity: 0;
+      inset: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .rm-wrap__seg span {
+      display: grid;
+      place-items: center;
+      min-height: 34px;
+      padding: 0 var(--rm-space-2);
+      border-radius: calc(var(--rm-radius-md) - 2px);
+      font-size: var(--rm-text-xs);
+      font-weight: 600;
+      color: var(--rm-ink-2);
+      text-align: center;
+      transition:
+        background-color var(--rm-dur-fast),
+        color var(--rm-dur-fast),
+        box-shadow var(--rm-dur) var(--rm-ease-out);
+    }
+
+    .rm-wrap__seg input:hover + span {
+      color: var(--rm-ink);
+    }
+
+    .rm-wrap__seg input:active + span {
+      scale: 0.98;
+    }
+
+    .rm-wrap__seg input:checked + span {
+      background: var(--rm-raised);
+      color: var(--rm-ink);
+      box-shadow:
+        var(--rm-highlight),
+        0 0 0 1px var(--rm-line),
+        var(--rm-shadow-sm);
+    }
+
+    .rm-wrap__seg input:focus-visible + span {
+      outline: 2px solid var(--rm-focus);
+      outline-offset: 1px;
+    }
+
+    .rm-wrap__tip {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-2);
+    }
+
+    .rm-wrap__link {
+      all: unset;
+      cursor: pointer;
+      color: var(--rm-accent-ink);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .rm-wrap__link[hidden] {
+      display: none;
+    }
+
+    .rm-wrap__link:focus-visible {
+      outline: 2px solid var(--rm-focus);
+      outline-offset: 2px;
+    }
+
+    .rm-wrap__saved [data-rm-wrap-undo] {
+      margin-inline-start: var(--rm-space-2);
+      font-weight: 500;
+    }
+
+    .rm-wrap__foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-wrap__foot .rm-btn {
+      min-height: 44px;
+    }
+
+    .rm-wrap__saved {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-2);
+    }
+
+    .rm-wrap[data-saved] .rm-wrap__saved {
+      color: var(--rm-ink);
+      font-weight: 600;
+    }
+
+    @media (width <= 520px) {
+      .rm-wrap__row {
+        grid-template-columns: 1fr;
+      }
+    }
+  }
+</style>

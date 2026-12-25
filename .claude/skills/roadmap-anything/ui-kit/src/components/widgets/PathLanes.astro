@@ -1,0 +1,937 @@
+---
+/**
+ * Lane layout of the path map (05), for large roadmaps (tens of phases, 100+ topics).
+ * One column per track; each phase is a card of compact topic rows, placed in its track's lane
+ * below every phase it depends on. At rest only links inside a lane are drawn; a card names the
+ * phases it waits on in other lanes ("After F1 · MA2"). Hovering a card routes its phase links
+ * (transitively reduced) through the gutters; hovering or focusing a topic draws its own links.
+ * Rendered by PathMap with layout="lanes". Without JS the lanes simply stack their cards.
+ */
+import Icon from '../primitives/Icon.astro';
+import { laneIcon } from '../../lib/icons';
+import { fmtHours } from '../../lib/scope';
+import type { Status, TopicKind } from '../../lib/roadmap';
+
+export interface LaneNode {
+  id: string;
+  title: string;
+  kind?: TopicKind;
+  status: Status;
+  hours?: number;
+  group: string;
+}
+export interface Lane {
+  id: string;
+  name: string;
+  color?: string;
+}
+export interface LaneGroup {
+  id: string;
+  lane: string;
+  label: string;
+  title: string;
+}
+interface Props {
+  nodes: LaneNode[];
+  edges: [string, string][];
+  lanes: Lane[];
+  groups: LaneGroup[];
+  showStart?: boolean;
+}
+const { nodes, edges: rawEdges, lanes: rawLanes, groups: rawGroups, showStart = true } = Astro.props;
+
+const byId = new Map(nodes.map((n) => [n.id, n]));
+const edges = rawEdges.filter(([a, b]) => byId.has(a) && byId.has(b) && a !== b);
+const pre = new Map(nodes.map((n) => [n.id, [] as string[]]));
+edges.forEach(([a, b]) => pre.get(b)!.push(a));
+
+// topics per phase, topologically ordered inside the phase (stable: data order breaks ties)
+const topicsOf = new Map(rawGroups.map((g) => [g.id, [] as LaneNode[]]));
+const seen = new Set<string>();
+function visit(node: LaneNode) {
+  if (seen.has(node.id)) return;
+  seen.add(node.id);
+  for (const id of pre.get(node.id)!) {
+    const parent = byId.get(id)!;
+    if (parent.group === node.group) visit(parent);
+  }
+  topicsOf.get(node.group)?.push(node);
+}
+nodes.forEach(visit);
+const groups = rawGroups.filter((g) => topicsOf.get(g.id)!.length);
+
+// phase links: every cross-phase prerequisite, collapsed, then transitively reduced
+const groupOf = (id: string) => byId.get(id)!.group;
+const gEdges = new Map<string, Set<string>>(groups.map((g) => [g.id, new Set()]));
+edges.forEach(([a, b]) => {
+  const ga = groupOf(a),
+    gb = groupOf(b);
+  if (ga !== gb && gEdges.has(ga) && gEdges.has(gb)) gEdges.get(ga)!.add(gb);
+});
+const reaches = (from: string, to: string, skip: string) => {
+  const stack = [...gEdges.get(from)!].filter((x) => x !== skip),
+    seen = new Set(stack);
+  while (stack.length) {
+    const x = stack.pop()!;
+    if (x === to) return true;
+    gEdges.get(x)!.forEach((y) => {
+      if (!seen.has(y)) {
+        seen.add(y);
+        stack.push(y);
+      }
+    });
+  }
+  return false;
+};
+const links = [...gEdges].flatMap(([a, bs]) =>
+  [...bs].filter((b) => !reaches(a, b, b)).map((b) => [a, b] as const),
+);
+
+// phase depth (longest path, cycle-safe) decides placement order
+const gPre = new Map(groups.map((g) => [g.id, [] as string[]]));
+gEdges.forEach((bs, a) => bs.forEach((b) => gPre.get(b)!.push(a)));
+const depthOf = new Map<string, number>(),
+  visiting = new Set<string>();
+const depth = (id: string): number => {
+  if (depthOf.has(id)) return depthOf.get(id)!;
+  if (visiting.has(id)) return 0;
+  visiting.add(id);
+  const d = Math.max(-1, ...gPre.get(id)!.map(depth)) + 1;
+  visiting.delete(id);
+  depthOf.set(id, d);
+  return d;
+};
+groups.forEach((g) => depth(g.id));
+
+const lanes = rawLanes.filter((l) => groups.some((g) => g.lane === l.id));
+const laneOf = new Map(lanes.map((l, i) => [l.id, i]));
+const cards = groups
+  .filter((g) => laneOf.has(g.lane))
+  .map((g, i) => ({ ...g, i, depth: depthOf.get(g.id)!, topics: topicsOf.get(g.id)! }))
+  .sort((a, b) => a.depth - b.depth || a.i - b.i);
+const laneOfGroup = new Map(groups.map((g) => [g.id, laneOf.get(g.lane)!]));
+const labelOf = new Map(groups.map((g) => [g.id, g.label]));
+const afterOther = (id: string) =>
+  links.filter(([a, b]) => b === id && laneOfGroup.get(a) !== laneOfGroup.get(b)).map(([a]) => a);
+const isDone = (n: LaneNode) => n.status === 'done';
+const phaseDone = (id: string) => topicsOf.get(id)!.every(isDone);
+
+const first = nodes.find((n) => n.status === 'doing') ?? nodes.find((n) => n.status === 'todo');
+const laneStats = lanes.map((l) => {
+  const ts = cards.filter((c) => c.lane === l.id).flatMap((c) => c.topics);
+  return { done: ts.filter(isDone).length, total: ts.length };
+});
+---
+
+<div
+  class="rm-lanes"
+  style={`--_n:${lanes.length}`}
+  role="group"
+  aria-label={`${nodes.length} topics in ${cards.length} phases across ${lanes.length} tracks`}
+>
+  <div class="rm-lanes__canvas">
+    {lanes.map((l, i) => (
+      <header class="rm-lanes__head" style={`grid-column:${i + 1};${l.color ? `--_c:${l.color}` : ''}`}>
+        <span class="rm-lanes__name">{l.name}</span>
+        <span class="rm-lanes__count rm-mono">
+          {laneStats[i].done}/{laneStats[i].total}
+        </span>
+      </header>
+    ))}
+    <div class="rm-lanes__progress" aria-hidden="true" hidden></div>
+    <svg class="rm-lanes__links" aria-hidden="true">
+      <defs>
+        <marker
+          id="rm-lanes-arrow"
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
+        >
+          <path d="M1 1 9 5 1 9z" fill="context-stroke" />
+        </marker>
+      </defs>
+      <g class="rm-lanes__phase-links">
+        {links.map(([a, b]) => (
+          <path
+            data-from={a}
+            data-to={b}
+            data-done={phaseDone(a) ? '' : undefined}
+            data-cross={laneOfGroup.get(a) !== laneOfGroup.get(b) ? '' : undefined}
+            style={(() => {
+              const c = lanes[laneOfGroup.get(a)!]?.color;
+              return c ? `--_c:${c}` : undefined;
+            })()}
+            marker-end="url(#rm-lanes-arrow)"
+          />
+        ))}
+      </g>
+      <g class="rm-lanes__topic-links"></g>
+    </svg>
+    {lanes.map((l, i) => (
+      <div
+        class="rm-lanes__lane"
+        data-lane={i}
+        style={`grid-column:${i + 1};${l.color ? `--_c:${l.color}` : ''}`}
+      >
+        {cards
+          .filter((c) => c.lane === l.id)
+          .map((c) => {
+            const done = c.topics.filter(isDone).length;
+            const hours = c.topics.reduce((s, t) => s + (t.kind === 'checkpoint' ? 0 : (t.hours ?? 0)), 0);
+            const state =
+              done === c.topics.length
+                ? 'done'
+                : c.topics.every((t) => t.status === 'locked')
+                  ? 'locked'
+                  : 'open';
+            return (
+              <section
+                class="rm-lanes__card"
+                data-group={c.id}
+                data-depth={c.depth}
+                data-order={c.i}
+                data-state={state}
+                data-after={gPre.get(c.id)!.join(' ') || undefined}
+                aria-label={`${c.label}: ${c.title}, ${done} of ${c.topics.length} done`}
+              >
+                <header class="rm-lanes__card-head">
+                  <span class="rm-lanes__meta">
+                    <b class="rm-mono">{c.label}</b>
+                    <span class="rm-mono">
+                      {done}/{c.topics.length}
+                      {hours ? ` · ${fmtHours(hours)}` : ''}
+                    </span>
+                  </span>
+                  <h4>{c.title}</h4>
+                  {afterOther(c.id).length > 0 && (
+                    <span class="rm-lanes__after">
+                      After{' '}
+                      {afterOther(c.id).map((g, k) => (
+                        <>
+                          {k ? ' · ' : ''}
+                          <b
+                            class="rm-mono"
+                            style={
+                              lanes[laneOfGroup.get(g)!].color
+                                ? `--_c:${lanes[laneOfGroup.get(g)!].color}`
+                                : undefined
+                            }
+                          >
+                            {labelOf.get(g)}
+                          </b>
+                        </>
+                      ))}
+                    </span>
+                  )}
+                  <span
+                    class="rm-lanes__bar"
+                    style={`--_p:${c.topics.length ? done / c.topics.length : 0}`}
+                  ></span>
+                </header>
+                {(() => {
+                  const list = (
+                    <ul>
+                      {c.topics.map((t) => {
+                        const here = showStart && first?.id === t.id;
+                        return (
+                          <li>
+                            <button
+                              type="button"
+                              class="rm-lanes__row"
+                              data-status={t.status}
+                              data-kind={t.kind ?? 'learn'}
+                              data-current={here ? '' : undefined}
+                              aria-current={here ? 'step' : undefined}
+                              data-topic={t.id}
+                              data-pre={pre.get(t.id)!.join(' ') || undefined}
+                              data-rm-open-topic={t.id}
+                              aria-label={`${t.title}, ${t.status}${t.hours ? `, ${t.hours} hours` : ''}`}
+                            >
+                              <span class="rm-lanes__glyph">
+                                <Icon name={laneIcon(t.status, t.kind)} size={12} stroke={2.5} />
+                              </span>
+                              <span class="rm-lanes__title">{t.title}</span>
+                              {here ? (
+                                <b class="rm-lanes__start">{t.status === 'doing' ? 'Continue' : 'Start'}</b>
+                              ) : t.hours && t.kind !== 'checkpoint' ? (
+                                <span class="rm-lanes__hours rm-mono">{t.hours}h</span>
+                              ) : null}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  );
+                  return state === 'done' ? (
+                    <details class="rm-lanes__fold">
+                      <summary>Show {c.topics.length} done topics</summary>
+                      {list}
+                    </details>
+                  ) : (
+                    list
+                  );
+                })()}
+              </section>
+            );
+          })}
+      </div>
+    ))}
+  </div>
+</div>
+<script>
+  import '../../lib/events';
+  const GAP = 36,
+    R = 8,
+    NS = 'http://www.w3.org/2000/svg';
+  type Box = { l: number; r: number; t: number; b: number; cx: number; lane: number };
+
+  // polyline -> path with rounded corners
+  const rounded = (pts: [number, number][]) => {
+    const p = pts
+      .filter((q, i) => !i || q[0] !== pts[i - 1][0] || q[1] !== pts[i - 1][1])
+      .filter(
+        (q, i, a) =>
+          i === 0 ||
+          i === a.length - 1 ||
+          !((a[i - 1][0] === q[0] && q[0] === a[i + 1][0]) || (a[i - 1][1] === q[1] && q[1] === a[i + 1][1])),
+      );
+    let d = `M${p[0][0]},${p[0][1]}`;
+    for (let i = 1; i < p.length - 1; i++) {
+      const [ax, ay] = p[i - 1],
+        [x, y] = p[i],
+        [bx, by] = p[i + 1];
+      const r = Math.min(R, Math.hypot(x - ax, y - ay) / 2, Math.hypot(bx - x, by - y) / 2);
+      const ux = Math.sign(x - ax),
+        uy = Math.sign(y - ay),
+        vx = Math.sign(bx - x),
+        vy = Math.sign(by - y);
+      d += ` L${x - ux * r},${y - uy * r} Q${x},${y} ${x + vx * r},${y + vy * r}`;
+    }
+    const z = p[p.length - 1];
+    return d + ` L${z[0]},${z[1]}`;
+  };
+
+  function layout(root: HTMLElement) {
+    const laneEls = [...root.querySelectorAll<HTMLElement>('.rm-lanes__lane')];
+    const cards = [...root.querySelectorAll<HTMLElement>('.rm-lanes__card')].sort(
+      (a, b) => +a.dataset.depth! - +b.dataset.depth! || +a.dataset.order! - +b.dataset.order!,
+    );
+    // 1. place: each card below the one above it in its lane and below every phase it depends on
+    const bottom = new Map<string, number>(),
+      laneBottom = laneEls.map(() => 0);
+    cards.forEach((c) => {
+      const lane = +c.closest<HTMLElement>('.rm-lanes__lane')!.dataset.lane!;
+      const after = (c.dataset.after ?? '')
+        .split(' ')
+        .filter(Boolean)
+        .map((g) => bottom.get(g) ?? 0);
+      const top = Math.max(laneBottom[lane] ? laneBottom[lane] + GAP : 0, ...after.map((b) => b + GAP));
+      c.style.top = `${top}px`;
+      laneBottom[lane] = top + c.offsetHeight;
+      bottom.set(c.dataset.group!, laneBottom[lane]);
+    });
+    const H = Math.max(...laneBottom);
+    laneEls.forEach((l) => (l.style.height = `${H}px`));
+    root.dataset.placed = '';
+
+    // 2. route phase links through the gutters
+    const svg = root.querySelector<SVGSVGElement>('.rm-lanes__links')!;
+    const o = svg.getBoundingClientRect();
+    // Use the same origin as the links so folding a phase or changing tracks moves the guide.
+    const guide = root.querySelector<HTMLElement>('.rm-lanes__progress')!;
+    const current = root.querySelector<HTMLElement>('.rm-lanes__row[data-current]');
+    guide.hidden = !current?.offsetHeight;
+    if (current && !guide.hidden) {
+      const row = current.getBoundingClientRect();
+      guide.style.top = `${row.top - o.top}px`;
+      guide.style.setProperty('--_marker', `${row.left - o.left}px`);
+    }
+    const box = new Map<string, Box>();
+    cards.forEach((c) => {
+      const r = c.getBoundingClientRect();
+      box.set(c.dataset.group!, {
+        l: r.left - o.left,
+        r: r.right - o.left,
+        t: r.top - o.top,
+        b: r.bottom - o.top,
+        cx: (r.left + r.right) / 2 - o.left,
+        lane: +c.closest<HTMLElement>('.rm-lanes__lane')!.dataset.lane!,
+      });
+    });
+    const cols = laneEls.map((l) => {
+      const r = l.getBoundingClientRect();
+      return [r.left - o.left, r.right - o.left];
+    });
+    const gutter = (i: number) =>
+      i <= 0
+        ? cols[0][0] - GAP / 2
+        : i >= cols.length
+          ? cols[cols.length - 1][1] + GAP / 2
+          : (cols[i - 1][1] + cols[i][0]) / 2;
+    const inLane = (lane: number) => [...box.values()].filter((b) => b.lane === lane);
+    const free = (y: number, lanes: number[]) =>
+      lanes.every((ln) => inLane(ln).every((b) => y < b.t - 4 || y > b.b + 4));
+
+    svg.querySelectorAll<SVGPathElement>('.rm-lanes__phase-links path').forEach((p) => {
+      const s = box.get(p.dataset.from!),
+        t = box.get(p.dataset.to!);
+      if (!s || !t) return;
+      const y1 = s.b + GAP / 2,
+        y2 = t.t - GAP / 2,
+        nudge = ((s.lane % 3) - 1) * 4;
+      let pts: [number, number][];
+      if (s.lane === t.lane) {
+        const between = inLane(s.lane).some((b) => b.t > s.b && b.b < t.t);
+        const g = gutter(s.lane + 1) + nudge;
+        pts = between
+          ? [
+              [s.cx, s.b],
+              [s.cx, y1],
+              [g, y1],
+              [g, y2],
+              [t.cx, y2],
+              [t.cx, t.t],
+            ]
+          : [
+              [s.cx, s.b],
+              [t.cx, t.t],
+            ];
+      } else {
+        const dir = Math.sign(t.lane - s.lane);
+        const mids = Array.from({ length: Math.abs(t.lane - s.lane) - 1 }, (_, k) => s.lane + dir * (k + 1));
+        const gs = gutter(dir > 0 ? s.lane + 1 : s.lane) + nudge,
+          gt = gutter(dir > 0 ? t.lane : t.lane + 1) + nudge;
+        // cross the lanes in between where none of their cards is in the way
+        const ys = [y1, ...mids.flatMap((m) => inLane(m).map((b) => b.b + GAP / 2)), y2]
+          .filter((y) => y >= y1 && y <= y2)
+          .sort((a, b) => a - b);
+        const yc = ys.find((y) => free(y, mids)) ?? y1;
+        pts = [
+          [s.cx, s.b],
+          [s.cx, y1],
+          [gs, y1],
+          [gs, yc],
+          [gt, yc],
+          [gt, y2],
+          [t.cx, y2],
+          [t.cx, t.t - 2],
+        ];
+        if (yc === y1) pts.splice(2, 2);
+      }
+      p.setAttribute('d', rounded(pts));
+    });
+  }
+
+  // a topic's own links, shown on hover or focus
+  function focus(root: HTMLElement, row: HTMLElement | null) {
+    const g = root.querySelector('.rm-lanes__topic-links')!;
+    g.replaceChildren();
+    root.querySelectorAll('[data-rel], [data-on]').forEach((el) => {
+      el.removeAttribute('data-rel');
+      el.removeAttribute('data-on');
+    });
+    if (!row) {
+      delete root.dataset.focus;
+      return;
+    }
+    const id = row.dataset.topic!;
+    const pres = (row.dataset.pre ?? '').split(' ').filter(Boolean);
+    const rows = [...root.querySelectorAll<HTMLElement>('.rm-lanes__row')];
+    const rel: [HTMLElement, 'pre' | 'post'][] = [
+      ...rows.filter((r) => pres.includes(r.dataset.topic!)).map((r) => [r, 'pre'] as [HTMLElement, 'pre']),
+      ...rows
+        .filter((r) => (r.dataset.pre ?? '').split(' ').includes(id))
+        .map((r) => [r, 'post'] as [HTMLElement, 'post']),
+    ];
+    root.dataset.focus = 'topic';
+    row.dataset.rel = 'self';
+    row.closest<HTMLElement>('.rm-lanes__card')!.dataset.rel = '';
+    const o = root.querySelector('.rm-lanes__links')!.getBoundingClientRect();
+    const me = row.getBoundingClientRect();
+    rel.forEach(([r, kind]) => {
+      r.dataset.rel = kind;
+      r.closest<HTMLElement>('.rm-lanes__card')!.dataset.rel = '';
+      const b = r.getBoundingClientRect();
+      if (r.closest('.rm-lanes__card') === row.closest('.rm-lanes__card')) return;
+      // leave from the side facing the other row
+      const [a, z] = kind === 'pre' ? [b, me] : [me, b];
+      const right = a.left + a.width / 2 < z.left + z.width / 2;
+      const x0 = (right ? a.right : a.left) - o.left,
+        y0 = a.top + a.height / 2 - o.top;
+      const same = Math.abs(a.left - z.left) < 4;
+      const x1 = (same ? (right ? z.right : z.left) : right ? z.left : z.right) - o.left,
+        y1 = z.top + z.height / 2 - o.top;
+      const bend = same ? 48 : Math.max(40, Math.abs(x1 - x0) / 2);
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute(
+        'd',
+        `M${x0},${y0} C${x0 + (right ? bend : -bend)},${y0} ${x1 + (same ? (right ? bend : -bend) : right ? -bend : bend)},${y1} ${x1},${y1}`,
+      );
+      p.setAttribute('marker-end', 'url(#rm-lanes-arrow)');
+      p.dataset.kind = kind;
+      g.append(p);
+    });
+  }
+
+  // a phase: its links in and out, routed
+  function focusCard(root: HTMLElement, card: HTMLElement) {
+    focus(root, null);
+    const id = card.dataset.group!;
+    root.dataset.focus = 'card';
+    card.dataset.rel = '';
+    root.querySelectorAll<SVGPathElement>('.rm-lanes__phase-links path').forEach((p) => {
+      const other = p.dataset.from === id ? p.dataset.to : p.dataset.to === id ? p.dataset.from : null;
+      if (!other) return;
+      p.dataset.on = '';
+      const c = root.querySelector<HTMLElement>(`.rm-lanes__card[data-group="${other}"]`);
+      if (c) c.dataset.rel = '';
+    });
+  }
+
+  const init = () =>
+    document.querySelectorAll<HTMLElement>('.rm-lanes:not([data-ready])').forEach((root) => {
+      root.dataset.ready = '';
+      let raf = 0;
+      const run = () => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => layout(root));
+      };
+      let w = 0;
+      new ResizeObserver(([e]) => {
+        if (Math.abs(e.contentRect.width - w) > 1) {
+          w = e.contentRect.width;
+          run();
+        }
+      }).observe(root.querySelector('.rm-lanes__canvas')!);
+      document.fonts?.ready.then(run);
+      // theme changes (density, font) change card heights
+      new MutationObserver(run).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-rm-theme', 'data-rm-density', 'data-rm-font'],
+      });
+      run();
+      const on = (e: Event) => {
+        const t = e.target as HTMLElement,
+          row = t.closest<HTMLElement>('.rm-lanes__row'),
+          card = t.closest<HTMLElement>('.rm-lanes__card');
+        if (row) focus(root, row);
+        else if (card) focusCard(root, card);
+        else focus(root, null);
+      };
+      root.addEventListener('toggle', run, true);
+      root.addEventListener('pointerover', on);
+      root.addEventListener('focusin', on);
+      root.addEventListener('pointerleave', () =>
+        focus(
+          root,
+          root.contains(document.activeElement)
+            ? document.activeElement!.closest<HTMLElement>('.rm-lanes__row')
+            : null,
+        ),
+      );
+      root.addEventListener('focusout', (e) => {
+        if (!root.contains((e as FocusEvent).relatedTarget as Node)) focus(root, null);
+      });
+    });
+  init();
+  document.addEventListener('astro:page-load', init);
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-lanes {
+      --_lane: 236px;
+      --_gap: 36px;
+      --_inset: calc(var(--_gap) / 2);
+
+      max-width: 100%;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: var(--_inset);
+      padding-inline: var(--_inset);
+      padding-bottom: var(--rm-space-2);
+    }
+
+    .rm-lanes__canvas {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(var(--_n), minmax(var(--_lane), 1fr));
+      gap: var(--rm-space-3) var(--_gap);
+      min-width: min-content;
+    }
+
+    .rm-lanes__progress {
+      position: absolute;
+      grid-row: 2;
+      grid-column: 1 / -1;
+      inset-inline: calc(var(--_gap) / -2);
+      z-index: 0;
+      pointer-events: none;
+      border-top: 1px dashed color-mix(in oklab, var(--rm-accent) 65%, transparent);
+    }
+
+    .rm-lanes__progress::before {
+      content: '';
+      position: absolute;
+      left: var(--_marker);
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--rm-accent);
+      translate: -50% -50%;
+    }
+
+    /* lane headers */
+    .rm-lanes__head {
+      --_c: var(--rm-ink-3);
+
+      scroll-snap-align: start;
+      grid-row: 1;
+      display: flex;
+      align-items: center;
+      gap: var(--rm-space-2);
+      padding-bottom: var(--rm-space-2);
+      border-bottom: 2px solid var(--_c);
+      min-width: 0;
+    }
+
+    .rm-lanes__name {
+      flex: 1;
+      min-width: 0;
+      font-size: var(--rm-text-sm);
+      font-weight: 700;
+      color: var(--rm-ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rm-lanes__count {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+    }
+
+    /* lanes: stacked cards without JS, positioned by the script */
+    .rm-lanes__lane {
+      --_c: var(--rm-ink-3);
+
+      grid-row: 2;
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--_gap);
+      min-width: 0;
+    }
+
+    .rm-lanes[data-placed] .rm-lanes__lane {
+      display: block;
+    }
+
+    .rm-lanes[data-placed] .rm-lanes__card {
+      position: absolute;
+      inset-inline: 0;
+    }
+
+    /* links sit under the cards */
+    .rm-lanes__links {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .rm-lanes__links path {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .rm-lanes__phase-links path {
+      stroke: var(--rm-line-2);
+      stroke-width: 1.5;
+      transition: opacity var(--rm-dur-fast);
+    }
+
+    .rm-lanes__phase-links path[data-done] {
+      stroke: color-mix(in oklab, var(--_c) 60%, var(--rm-line-2));
+    }
+
+    .rm-lanes__phase-links path[data-cross] {
+      opacity: 0;
+    }
+
+    .rm-lanes[data-focus='card'] .rm-lanes__phase-links path:not([data-on]) {
+      opacity: 0;
+    }
+
+    .rm-lanes[data-focus='card'] .rm-lanes__phase-links path[data-on] {
+      opacity: 1;
+      stroke: var(--_c);
+      stroke-width: 2;
+    }
+
+    .rm-lanes__topic-links path {
+      stroke: var(--rm-accent);
+      stroke-width: 2;
+    }
+
+    .rm-lanes__topic-links path[data-kind='post'] {
+      stroke: var(--rm-ink-3);
+      stroke-dasharray: 4 4;
+    }
+
+    .rm-lanes[data-focus='topic'] .rm-lanes__phase-links path {
+      opacity: 0;
+    }
+
+    .rm-lanes[data-focus='topic'] .rm-lanes__links {
+      z-index: 2;
+    }
+
+    /* phase card */
+    .rm-lanes__card {
+      background: var(--rm-surface);
+      border: var(--rm-border-w, 1px) solid var(--rm-line);
+      border-radius: var(--rm-radius-md);
+      box-shadow: var(--rm-shadow-sm);
+      transition: border-color var(--rm-dur-fast);
+    }
+
+    .rm-lanes__card > * {
+      transition: opacity var(--rm-dur-fast);
+    }
+
+    .rm-lanes__card[data-state='locked'] {
+      background: var(--rm-surface-2);
+      box-shadow: none;
+    }
+
+    .rm-lanes__card-head {
+      display: grid;
+      gap: 6px;
+      padding: var(--rm-space-3) var(--rm-space-3) var(--rm-space-2);
+    }
+
+    .rm-lanes__meta {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--rm-space-2);
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-lanes__meta b {
+      color: var(--_c);
+      font-weight: 700;
+    }
+
+    .rm-lanes__card-head h4 {
+      margin: 0;
+      font-size: var(--rm-text-sm);
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--rm-ink);
+      text-wrap: balance;
+    }
+
+    .rm-lanes__card[data-state='locked'] h4 {
+      color: var(--rm-ink-2);
+    }
+
+    .rm-lanes__after {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-lanes__after b {
+      color: var(--_c);
+      font-weight: 700;
+    }
+
+    .rm-lanes__bar {
+      height: 3px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--_c) calc(var(--_p) * 100%), var(--rm-line) 0);
+    }
+
+    .rm-lanes__card ul {
+      list-style: none;
+      margin: 0;
+      padding: 0 var(--rm-space-1) var(--rm-space-1);
+    }
+
+    .rm-lanes__fold summary {
+      list-style: none;
+      cursor: pointer;
+      margin: 0 var(--rm-space-1) var(--rm-space-1);
+      padding: 5px var(--rm-space-2);
+      border-radius: var(--rm-radius-sm);
+      font-size: var(--rm-text-xs);
+      font-weight: 600;
+      color: var(--rm-ink-3);
+    }
+
+    .rm-lanes__fold summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .rm-lanes__fold summary::after {
+      content: ' +';
+    }
+
+    .rm-lanes__fold[open] summary::after {
+      content: ' −';
+    }
+
+    .rm-lanes__fold summary:hover {
+      background: var(--rm-surface-2);
+      color: var(--rm-ink);
+    }
+
+    .rm-lanes__fold summary:focus-visible {
+      outline: 2px solid var(--rm-focus);
+      outline-offset: -2px;
+    }
+
+    /* topic row */
+    .rm-lanes__row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: var(--rm-space-2);
+      padding: 5px var(--rm-space-2);
+      border: 0;
+      border-radius: var(--rm-radius-sm);
+      background: none;
+      font: inherit;
+      text-align: left;
+      color: var(--rm-ink);
+      cursor: pointer;
+      transition:
+        background var(--rm-dur-fast),
+        opacity var(--rm-dur-fast);
+    }
+
+    .rm-lanes__row:hover {
+      background: var(--rm-surface-2);
+    }
+
+    .rm-lanes__row:focus-visible {
+      outline: 2px solid var(--rm-focus);
+      outline-offset: -2px;
+    }
+
+    .rm-lanes__glyph {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      color: var(--_c);
+      background: color-mix(in oklab, var(--_c) 12%, transparent);
+    }
+
+    .rm-lanes__row[data-status='done'] .rm-lanes__glyph {
+      background: var(--_c);
+      color: var(--rm-surface);
+    }
+
+    .rm-lanes__row[data-status='locked'] .rm-lanes__glyph {
+      background: none;
+      color: var(--rm-ink-3);
+    }
+
+    .rm-lanes__title {
+      flex: 1;
+      min-width: 0;
+      font-size: var(--rm-text-sm);
+      line-height: 1.3;
+    }
+
+    .rm-lanes__row[data-status='done'] .rm-lanes__title {
+      color: var(--rm-ink-2);
+    }
+
+    .rm-lanes__row[data-status='locked'] .rm-lanes__title {
+      color: var(--rm-ink-3);
+    }
+
+    .rm-lanes__row[data-kind='checkpoint'] .rm-lanes__title {
+      font-weight: 650;
+    }
+
+    .rm-lanes__row[data-kind='checkpoint']:not([data-status='done']) .rm-lanes__glyph {
+      color: var(--rm-doing);
+      background: var(--rm-doing-soft);
+    }
+
+    .rm-lanes li:has(> [data-kind='checkpoint']) {
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--rm-line);
+    }
+
+    .rm-lanes__hours {
+      flex: none;
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-lanes__row[data-current] {
+      background: color-mix(in oklab, var(--_c) 10%, transparent);
+      font-weight: 650;
+    }
+
+    .rm-lanes__start {
+      flex: none;
+      padding: 1px 7px;
+      border-radius: var(--rm-radius-xs, 4px);
+      background: var(--_c);
+      color: var(--rm-surface);
+      font-size: 10px;
+      font-weight: 750;
+    }
+
+    /* focus: a topic, what it needs and what it unlocks */
+    .rm-lanes[data-focus] .rm-lanes__card:not([data-rel]) > * {
+      opacity: 0.35;
+    }
+
+    .rm-lanes[data-focus] .rm-lanes__card[data-rel] {
+      border-color: var(--rm-line-2);
+    }
+
+    .rm-lanes[data-focus='topic'] .rm-lanes__row:not([data-rel]) {
+      opacity: 0.45;
+    }
+
+    .rm-lanes__row[data-rel='self'] {
+      background: var(--rm-surface-2);
+      box-shadow: inset 0 0 0 2px var(--rm-accent);
+    }
+
+    .rm-lanes__row[data-rel='pre'] {
+      background: var(--rm-accent-soft);
+    }
+
+    .rm-lanes__row[data-rel='post'] {
+      box-shadow: inset 0 0 0 1px var(--rm-line-2);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .rm-lanes * {
+        transition: none !important;
+      }
+    }
+  }
+</style>

@@ -1,0 +1,83 @@
+---
+/**
+ * Runs first, before any widget reads localStorage: sets the light or dark mode, moves progress
+ * saved by the old single-file page into the kit's keys, and hooks localStorage so every write or
+ * removal of this roadmap's progress stamps the key in `<key>:stamps` (and `<key>:updated`) and
+ * fires `rm:store` (the live layer repaints, syncs and counts unsaved changes on it).
+ */
+interface Props {
+  storageKey: string;
+  /** [topic id, step count] per topic, for the migration. */
+  topics: [string, number][];
+}
+const { storageKey, topics } = Astro.props;
+---
+
+<script is:inline define:vars={{ KEY: storageKey, TOPICS: topics }}>
+  // Runs before the widgets read localStorage: theme mode, the move from the old page's
+  // storage, and a hook that announces every write so the page can repaint and sync.
+  (() => {
+    const root = document.documentElement,
+      LS = localStorage;
+    try {
+      const m =
+        LS.getItem(KEY + ':mode') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      root.dataset.rmMode = m;
+    } catch {
+      /* storage blocked: the page's default mode stays */
+    }
+    try {
+      const old = JSON.parse(LS.getItem(KEY + '.v1') || 'null');
+      if (old && !LS.getItem(KEY + ':migrated')) {
+        TOPICS.forEach(([id, n]) => {
+          const all = old[id] === 'done' || old[id] === 'skip';
+          const arr = Array.from({ length: n }, (_, i) => all || !!old[`s:${id}:${i}`]);
+          if (arr.some(Boolean) && !LS.getItem(`${KEY}:steps:${id}`))
+            LS.setItem(`${KEY}:steps:${id}`, JSON.stringify(arr));
+        });
+        const act = JSON.parse(LS.getItem(KEY + '.activity') || '{}'),
+          out = JSON.parse(LS.getItem(KEY + ':activity') || '{}');
+        for (const [d, e] of Object.entries(act)) if (out[d] === undefined && e && e.h) out[d] = e.h;
+        LS.setItem(KEY + ':activity', JSON.stringify(out));
+        const start = LS.getItem(KEY + '.start');
+        if (start && !LS.getItem(KEY + ':start')) LS.setItem(KEY + ':start', start);
+        LS.setItem(KEY + ':migrated', new Date().toISOString());
+      }
+    } catch {
+      /* nothing to move, or storage blocked */
+    }
+    // Progress is local first: every write (and removal) of a progress key stamps that key's
+    // time in `<key>:stamps`, so two devices can be merged key by key (live/sync.ts) and a
+    // backup knows how fresh it is. Device-only keys (mode, stamps, backup time) are not progress.
+    const set = Storage.prototype.setItem,
+      del = Storage.prototype.removeItem;
+    const DEVICE = [':mode', ':updated', ':stamps', ':backed-up'];
+    const isProgress = (s, k) =>
+      s === LS && String(k).startsWith(KEY + ':') && !DEVICE.some((d) => String(k).endsWith(d));
+    const stamp = (k) => {
+      const now = new Date().toISOString();
+      let st = {};
+      try {
+        st = JSON.parse(LS.getItem(KEY + ':stamps') || '{}') || {};
+      } catch {
+        /* a damaged map starts again */
+      }
+      st[k] = now;
+      set.call(LS, KEY + ':stamps', JSON.stringify(st));
+      set.call(LS, KEY + ':updated', now);
+      document.dispatchEvent(new CustomEvent('rm:store', { detail: { key: k } }));
+    };
+    Storage.prototype.setItem = function (k, v) {
+      set.call(this, k, v);
+      if (isProgress(this, k)) stamp(String(k));
+    };
+    Storage.prototype.removeItem = function (k) {
+      const had = this.getItem(k) !== null;
+      del.call(this, k);
+      if (had && isProgress(this, k)) stamp(String(k));
+    };
+    // The unhooked calls, for restoring a whole copy at once (live/local.ts apply).
+    Storage.prototype.setItem.raw = set;
+    Storage.prototype.removeItem.raw = del;
+  })();
+</script>

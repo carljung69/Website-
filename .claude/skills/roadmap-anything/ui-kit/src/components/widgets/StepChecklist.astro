@@ -1,0 +1,173 @@
+---
+/**
+ * Step checklist — a topic's steps as checkboxes. Ticks are saved in localStorage under
+ * `<storageKey>:steps:<topicId>` and announced with `rm:steps` (detail: { topic, done, total }).
+ */
+import { scopeAttrs, type WidgetBase } from '../../lib/scope';
+interface Props extends WidgetBase {
+  topicId: string;
+  steps: string[];
+  done?: number;
+  storageKey?: string;
+  doneWhen?: string;
+  showProgress?: boolean;
+}
+const {
+  topicId,
+  steps,
+  done = 0,
+  storageKey = 'rm-kit',
+  doneWhen,
+  showProgress = true,
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+---
+
+<div
+  class:list={['rm-steps', cls]}
+  data-rm-steps={topicId}
+  data-key={storageKey}
+  style={style}
+  {...scopeAttrs(theme)}
+>
+  {showProgress && (
+    <div class="rm-steps__head">
+      <span class="rm-eyebrow">Steps</span>
+      <span class="rm-steps__count rm-num">
+        <b data-rm-steps-done>{done}</b> / {steps.length}
+      </span>
+    </div>
+  )}
+  <ol class="rm-steps__list">
+    {steps.map((s, i) => (
+      <li>
+        <label class="rm-steps__item">
+          <input class="rm-check" type="checkbox" checked={i < done} />
+          <span class="rm-steps__no rm-num" aria-hidden="true">
+            {i + 1}
+          </span>
+          <span class="rm-steps__text">{s}</span>
+        </label>
+      </li>
+    ))}
+  </ol>
+  {doneWhen && (
+    <div class="rm-steps__done" data-rm-foot>
+      <span class="rm-eyebrow">Done when</span>
+      <p>{doneWhen}</p>
+    </div>
+  )}
+</div>
+<script>
+  import { load, save } from '../../lib/store';
+  import { onMount } from '../../lib/events';
+  onMount('[data-rm-steps]', (root) => {
+    const id = root.dataset.rmSteps!;
+    const key = `${root.dataset.key}:steps:${id}`;
+    const boxes = [...root.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+    const out = root.querySelector('[data-rm-steps-done]');
+    load<boolean[]>(key, []).forEach((on, i) => boxes[i] && (boxes[i].checked = on));
+    const render = () => {
+      const done = boxes.filter((box) => box.checked).length;
+      if (out) out.textContent = String(done);
+      root.toggleAttribute('data-complete', done === boxes.length);
+      return done;
+    };
+    render();
+    root.addEventListener('change', () => {
+      const done = render();
+      save(
+        key,
+        boxes.map((box) => box.checked),
+      );
+      document.dispatchEvent(
+        new CustomEvent('rm:steps', { detail: { topic: id, done, total: boxes.length } }),
+      );
+    });
+  });
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-steps {
+      display: grid;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-steps__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .rm-steps__count {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-steps__count b {
+      color: var(--rm-ink);
+    }
+
+    .rm-steps__list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 2px;
+    }
+
+    .rm-steps__item {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr);
+      gap: var(--rm-space-3);
+      align-items: start;
+      padding: var(--rm-space-2);
+      margin: 0 calc(var(--rm-space-2) * -1);
+      border-radius: var(--rm-radius-sm);
+      cursor: pointer;
+      transition: background var(--rm-dur-fast);
+    }
+
+    .rm-steps__item:hover {
+      background: var(--rm-surface-2);
+    }
+
+    .rm-steps__no {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+      padding-top: 2px;
+      min-width: 1.2em;
+    }
+
+    .rm-steps__text {
+      font-size: var(--rm-text-md);
+      transition: color var(--rm-dur);
+    }
+
+    .rm-steps__item:has(:checked) .rm-steps__text {
+      color: var(--rm-ink-3);
+      text-decoration: line-through;
+      text-decoration-color: var(--rm-line-2);
+    }
+
+    .rm-steps__done {
+      display: grid;
+      gap: var(--rm-space-1);
+      padding: var(--rm-space-3) var(--rm-space-4);
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-surface-2);
+      border: 1px dashed var(--rm-line-2);
+      transition:
+        background var(--rm-dur),
+        border-color var(--rm-dur);
+    }
+
+    .rm-steps[data-complete] .rm-steps__done {
+      background: var(--rm-done-soft);
+      border-color: var(--rm-done);
+      border-style: solid;
+    }
+  }
+</style>

@@ -1,0 +1,570 @@
+---
+/**
+ * Weekly review — five minutes at the start of a week. Shows planned vs done, what was
+ * finished, and an honest forecast at the real pace beside the planned date. Then the person
+ * picks a change to the plan (not a verdict on themselves) and writes when and where they
+ * will study next week. (references/learning-science.md, principles 4, 5, 7, 9.)
+ *
+ * Local first: the page can change the person's progress, not the plan (the roadmap file Claude
+ * wrote). So each choice says where it applies:
+ *   page  applied here and now (keep; a lighter week scales this week's sessions on the live page),
+ *   plan  needs the roadmap file changed (move optional topics, move the end date): after saving,
+ *         the widget shows a ready request to copy and give to Claude. Progress carries over to
+ *         the rebuilt page because it is stored under the roadmap's key.
+ *
+ * Saves `{ choice, applies, when, at }` under `<storageKey>:week-plan` and emits `rm:week-plan`.
+ */
+import Icon from '../primitives/Icon.astro';
+import { scopeAttrs, fmtHours, type WidgetBase } from '../../lib/scope';
+import { DAYS, DAY_LABEL, type Day } from '../../lib/roadmap';
+interface Props extends WidgetBase {
+  weekLabel: string;
+  planned: number;
+  done: number;
+  sessions?: { planned: number; kept: number };
+  reviews?: number;
+  finished?: { id?: string; title: string }[];
+  /** Planned end vs the end at the average pace of the last weeks. */
+  forecast?: { planned: string; atPace: string; pace: number; weeks: number; late?: boolean };
+  /** Study days and the when-and-where plan for each (schedule.when). */
+  when?: Partial<Record<Day, string>>;
+  /** Days that have sessions; the when-and-where inputs are shown for these. */
+  days?: Day[];
+  storageKey?: string;
+  /** The roadmap's title, named in the request for a plan change. */
+  roadmapTitle?: string;
+  /**
+   * Plan changes on offer. Default: keep, lighter week (page), move optional topics, later date
+   * (plan). `applies: 'plan'` shows the copyable request after saving.
+   */
+  choices?: { id: string; label: string; note: string; applies?: 'page' | 'plan' }[];
+}
+const {
+  weekLabel,
+  planned,
+  done,
+  sessions,
+  reviews,
+  finished = [],
+  forecast,
+  when = {},
+  days = DAYS.filter((d) => when[d] !== undefined),
+  storageKey = 'rm-kit',
+  roadmapTitle = '',
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+const behind = done < planned * 0.85;
+const late = forecast && (forecast.late ?? forecast.atPace !== forecast.planned);
+const choices = Astro.props.choices ?? [
+  {
+    id: 'keep',
+    label: 'Keep the plan',
+    note: behind ? 'Last week was a dip. Same plan, new week.' : 'It is working. Change nothing.',
+  },
+  {
+    id: 'lighter',
+    label: 'Lighter next week',
+    note: 'About 70 % of the hours for this week, then back. Today’s sessions get shorter here.',
+    applies: 'page' as const,
+  },
+  {
+    id: 'trim',
+    label: 'Move optional topics later',
+    note: 'Same hours, a shorter core path. You can add them back.',
+    applies: 'plan' as const,
+  },
+  {
+    id: 'later',
+    label: 'Move the end date',
+    note: forecast
+      ? `Plan for ${forecast.atPace}, the date your pace points to.`
+      : 'Plan for the date your pace points to.',
+    applies: 'plan' as const,
+  },
+];
+const pct = planned ? Math.min(100, Math.round((done / planned) * 100)) : 0;
+const uid = `rm-wkrev-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<form
+  class:list={['rm-card rm-wkrev', cls]}
+  data-rm-wkrev
+  data-key={storageKey}
+  data-title={roadmapTitle}
+  style={style}
+  aria-label="Weekly review"
+  {...scopeAttrs(theme)}
+>
+  <header class="rm-wkrev__head">
+    <div>
+      <p class="rm-eyebrow">Weekly review · {weekLabel}</p>
+      <h3>A new week</h3>
+      <p class="rm-muted">
+        {behind
+          ? 'Last week ran short. That happens in every plan; one week does not undo the progress.'
+          : 'Last week went to plan. Five minutes here keeps the next one on track.'}
+      </p>
+    </div>
+    <Icon name="calendar" size={22} />
+  </header>
+
+  <dl class="rm-wkrev__stats">
+    <div>
+      <dt>Hours</dt>
+      <dd class="rm-num">
+        <b>{fmtHours(done)}</b> / {fmtHours(planned)}
+      </dd>
+      <div
+        class="rm-bar"
+        style={`--_v:${pct};--_c:${behind ? 'var(--rm-doing)' : 'var(--rm-done)'}`}
+        aria-hidden="true"
+      ></div>
+    </div>
+    {sessions && (
+      <div>
+        <dt>Sessions</dt>
+        <dd class="rm-num">
+          <b>{sessions.kept}</b> / {sessions.planned}
+        </dd>
+      </div>
+    )}
+    {reviews !== undefined && (
+      <div>
+        <dt>Reviews</dt>
+        <dd class="rm-num">
+          <b>{reviews}</b> cards
+        </dd>
+      </div>
+    )}
+  </dl>
+
+  {finished.length > 0 && (
+    <div class="rm-wkrev__block">
+      <p class="rm-eyebrow">Finished</p>
+      <ul class="rm-wkrev__done">
+        {finished.map((f) => (
+          <li>
+            <Icon name="check" size={14} stroke={2.5} />
+            {f.id ? (
+              <button type="button" data-rm-open-topic={f.id}>
+                {f.title}
+              </button>
+            ) : (
+              f.title
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )}
+
+  {forecast && (
+    <div class="rm-wkrev__forecast" data-late={late ? '' : undefined}>
+      <p>
+        <span class="rm-eyebrow">Forecast</span>
+      </p>
+      <p>
+        At your pace of the last {forecast.weeks} weeks ({fmtHours(forecast.pace)} a week) you finish in{' '}
+        <b>{forecast.atPace}</b>.
+        {late ? (
+          <>
+            {' '}
+            The plan says <b>{forecast.planned}</b>.
+          </>
+        ) : (
+          ' That matches the plan.'
+        )}
+      </p>
+    </div>
+  )}
+
+  <fieldset class="rm-wkrev__block rm-wkrev__choices">
+    <legend class="rm-eyebrow">Next week’s plan</legend>
+    {choices.map((c, i) => (
+      <label>
+        <input type="radio" name="choice" value={c.id} checked={i === 0} data-applies={c.applies ?? 'page'} />
+        <span>
+          <b>
+            {c.label}
+            {c.applies === 'plan' && (
+              <span class="rm-badge" data-variant="outline">
+                Changes the plan file
+              </span>
+            )}
+          </b>
+          <small>{c.note}</small>
+        </span>
+      </label>
+    ))}
+  </fieldset>
+
+  {days.length > 0 && (
+    <fieldset class="rm-wkrev__block rm-wkrev__when">
+      <legend class="rm-eyebrow">When and where</legend>
+      <p class="rm-muted">
+        “When it’s Saturday 10:00 at the library, I open the workbook.” A set time and place makes it much
+        more likely to happen.
+      </p>
+      {days.map((d) => (
+        <div class="rm-wkrev__day">
+          <label for={`${uid}-${d}`}>{DAY_LABEL[d]}</label>
+          <input
+            class="rm-input"
+            id={`${uid}-${d}`}
+            type="text"
+            name={`when-${d}`}
+            value={when[d] ?? ''}
+            placeholder="Time and place"
+          />
+        </div>
+      ))}
+    </fieldset>
+  )}
+
+  <div class="rm-wkrev__ask" data-rm-wkrev-ask hidden>
+    <p class="rm-eyebrow">Take this to Claude</p>
+    <p class="rm-muted">
+      This page can change your progress, not the plan: the plan is a file Claude wrote. Send Claude this
+      request; your progress carries over to the updated page.
+    </p>
+    <label class="rm-sr" for={`${uid}-req`}>
+      Request for Claude
+    </label>
+    <textarea class="rm-input" id={`${uid}-req`} rows="7" readonly data-rm-wkrev-req></textarea>
+    <div class="rm-wkrev__ask-acts">
+      <button type="button" class="rm-btn" data-rm-wkrev-copy>
+        <Icon name="copy" size={14} /> Copy the request
+      </button>
+      <span class="rm-muted" role="status" data-rm-wkrev-copied></span>
+    </div>
+  </div>
+
+  <div class="rm-wkrev__foot" data-rm-foot>
+    <button type="submit" class="rm-btn" data-variant="primary">
+      Start the week
+    </button>
+    <p class="rm-muted" role="status" data-rm-wkrev-saved></p>
+  </div>
+</form>
+<script>
+  import '../../lib/events';
+  import { load, save } from '../../lib/store';
+  import { copyText } from '../../lib/clipboard';
+  import { longDate, mondayOf, today } from '../../lib/dates';
+  type Plan = { choice: string; applies?: 'page' | 'plan'; when: Record<string, string>; at: string };
+  document.querySelectorAll<HTMLFormElement>('form[data-rm-wkrev]').forEach((form) => {
+    const key = `${form.dataset.key}:week-plan`;
+    const ask = form.querySelector<HTMLElement>('[data-rm-wkrev-ask]')!;
+    const req = form.querySelector<HTMLTextAreaElement>('[data-rm-wkrev-req]')!;
+    const copied = form.querySelector<HTMLElement>('[data-rm-wkrev-copied]')!;
+    const picked = () => form.querySelector<HTMLInputElement>('input[name=choice]:checked');
+    const labelOf = (r: HTMLInputElement | null) => {
+      const b = r?.closest('label')?.querySelector('b');
+      return b?.firstChild?.textContent?.trim() ?? '';
+    };
+    /** The request for a plan change, in the words the person would use with Claude. */
+    const request = (r: HTMLInputElement) => {
+      const title = form.dataset.title;
+      const note = r.closest('label')?.querySelector('small')?.textContent?.trim() ?? '';
+      // the forecast's facts, without hints meant for the page
+      const fp = form.querySelector('.rm-wkrev__forecast p:last-child')?.cloneNode(true) as
+        HTMLElement | undefined;
+      fp?.querySelectorAll('[data-hint]').forEach((h) => h.remove());
+      const forecast = fp?.textContent?.trim() ?? '';
+      const when = [...form.querySelectorAll<HTMLInputElement>('.rm-wkrev__when input')]
+        .filter((i) => i.value.trim())
+        .map((i) => `${form.querySelector(`label[for="${i.id}"]`)?.textContent?.trim()} ${i.value.trim()}`);
+      return [
+        `Please update my roadmap${title ? ` “${title}”` : ''} after my weekly review (week of ${longDate(mondayOf(today()))}).`,
+        `Change: ${labelOf(r)}. ${note}`,
+        forecast && `Forecast: ${forecast.replace(/\s+/g, ' ')}`,
+        when.length > 0 && `When and where: ${when.join('; ')}.`,
+        'Keep the roadmap key so my progress carries over.',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    };
+    const showAsk = (on: boolean) => {
+      const r = picked();
+      ask.hidden = !on || !r;
+      if (on && r) req.value = request(r);
+      copied.textContent = '';
+    };
+
+    const saved = load<Plan | null>(key, null);
+    if (saved) {
+      const r = form.querySelector<HTMLInputElement>(`input[name=choice][value="${saved.choice}"]`);
+      if (r) r.checked = true;
+      Object.entries(saved.when ?? {}).forEach(([d, v]) => {
+        const i = form.querySelector<HTMLInputElement>(`input[name="when-${d}"]`);
+        if (i) i.value = v;
+      });
+      // A plan change saved this week still needs Claude: keep the request at hand.
+      showAsk(saved.applies === 'plan' && mondayOf(today()) <= saved.at.slice(0, 10));
+    }
+    form
+      .querySelectorAll('input[name=choice]')
+      .forEach((r) => r.addEventListener('change', () => showAsk(false)));
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const when: Record<string, string> = {};
+      fd.forEach((v, k) => {
+        if (k.startsWith('when-')) when[k.slice(5)] = String(v).trim();
+      });
+      const r = picked();
+      const applies = (r?.dataset.applies as Plan['applies']) ?? 'page';
+      const plan: Plan = { choice: String(fd.get('choice')), applies, when, at: new Date().toISOString() };
+      save(key, plan);
+      document.dispatchEvent(new CustomEvent('rm:week-plan', { detail: plan }));
+      form.querySelector('[data-rm-wkrev-saved]')!.textContent =
+        applies === 'plan'
+          ? `Saved on this device: ${labelOf(r)}. The plan changes when Claude updates it.`
+          : `Saved on this device: ${labelOf(r)}.`;
+      showAsk(applies === 'plan');
+      if (applies === 'plan') req.focus();
+    });
+
+    form.querySelector('[data-rm-wkrev-copy]')!.addEventListener('click', async () => {
+      copied.textContent = (await copyText(req.value, req))
+        ? 'Copied. Paste it into your chat with Claude.'
+        : 'Select the text above and copy it.';
+    });
+  });
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-wkrev {
+      display: grid;
+      gap: var(--rm-space-5);
+      align-content: start;
+    }
+
+    .rm-wkrev__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: var(--rm-space-3);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-wkrev__head h3 {
+      font-size: var(--rm-text-lg);
+      margin: 2px 0 var(--rm-space-1);
+      color: var(--rm-ink);
+    }
+
+    .rm-wkrev__head .rm-muted {
+      font-size: var(--rm-text-sm);
+      max-width: 52ch;
+    }
+
+    .rm-wkrev__stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: var(--rm-space-3);
+      margin: 0;
+    }
+
+    .rm-wkrev__stats > div {
+      display: grid;
+      gap: var(--rm-space-1);
+      align-content: start;
+      padding: var(--rm-space-3);
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-surface-2);
+    }
+
+    .rm-wkrev__stats dt {
+      font-size: var(--rm-text-xs);
+      font-weight: 600;
+      color: var(--rm-ink-3);
+    }
+
+    .rm-wkrev__stats dd {
+      margin: 0;
+      color: var(--rm-ink-2);
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-wkrev__stats dd b {
+      font-size: var(--rm-text-lg);
+      color: var(--rm-ink);
+    }
+
+    .rm-wkrev__block {
+      display: grid;
+      gap: var(--rm-space-2);
+      margin: 0;
+      padding: 0;
+      border: 0;
+      min-width: 0;
+    }
+
+    .rm-wkrev__block > legend {
+      padding: 0;
+      margin-bottom: var(--rm-space-2);
+    }
+
+    .rm-wkrev__done {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: var(--rm-space-1);
+    }
+
+    .rm-wkrev__done li {
+      display: flex;
+      align-items: center;
+      gap: var(--rm-space-2);
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-wkrev__done svg {
+      color: var(--rm-done);
+    }
+
+    .rm-wkrev__done button {
+      all: unset;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .rm-wkrev__done button:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .rm-wkrev__done button:focus-visible {
+      outline: 2px solid var(--rm-focus);
+      outline-offset: 2px;
+    }
+
+    .rm-wkrev__forecast {
+      display: grid;
+      gap: var(--rm-space-1);
+      padding: var(--rm-space-3) var(--rm-space-4);
+      border-radius: var(--rm-radius-md);
+      border: 1px solid var(--rm-line);
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-wkrev__forecast[data-late] {
+      border-color: color-mix(in oklab, var(--rm-doing) 45%, var(--rm-line));
+      background: var(--rm-doing-soft);
+    }
+
+    .rm-wkrev__choices {
+      gap: var(--rm-space-2);
+    }
+
+    .rm-wkrev__choices label {
+      display: flex;
+      gap: var(--rm-space-3);
+      align-items: start;
+      padding: var(--rm-space-3);
+      border: 1px solid var(--rm-line);
+      border-radius: var(--rm-radius-md);
+      cursor: pointer;
+      transition:
+        border-color var(--rm-dur-fast),
+        background var(--rm-dur-fast);
+    }
+
+    .rm-wkrev__choices label:hover {
+      background: var(--rm-surface-2);
+    }
+
+    .rm-wkrev__choices label:has(:checked) {
+      border-color: var(--rm-accent);
+      background: var(--rm-accent-soft);
+    }
+
+    .rm-wkrev__choices input {
+      accent-color: var(--rm-accent);
+      margin-top: 3px;
+    }
+
+    .rm-wkrev__choices span {
+      display: grid;
+    }
+
+    .rm-wkrev__choices small {
+      color: var(--rm-ink-2);
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-wkrev__when > .rm-muted {
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-wkrev__day {
+      display: grid;
+      grid-template-columns: 3.5em minmax(0, 1fr);
+      align-items: center;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-wkrev__day label {
+      font-size: var(--rm-text-sm);
+      font-weight: 600;
+    }
+
+    .rm-wkrev__choices b {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--rm-space-2);
+    }
+
+    .rm-wkrev__choices b .rm-badge {
+      font-weight: 500;
+    }
+
+    .rm-wkrev__ask {
+      display: grid;
+      gap: var(--rm-space-2);
+      padding: var(--rm-space-3) var(--rm-space-4);
+      border-radius: var(--rm-radius-md);
+      border: 1px dashed var(--rm-line-2);
+      background: var(--rm-surface-2);
+    }
+
+    .rm-wkrev__ask[hidden] {
+      display: none;
+    }
+
+    .rm-wkrev__ask p {
+      margin: 0;
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-wkrev__ask textarea {
+      font-size: var(--rm-text-sm);
+      resize: vertical;
+    }
+
+    .rm-wkrev__ask-acts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--rm-space-3);
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-wkrev__foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-wkrev__foot .rm-btn {
+      min-height: 44px;
+    }
+  }
+</style>

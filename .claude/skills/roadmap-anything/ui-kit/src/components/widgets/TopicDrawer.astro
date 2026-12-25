@@ -1,0 +1,255 @@
+---
+/**
+ * Topic drawer — a side sheet (primitives/Sheet) with everything about one topic: what, why,
+ * steps, done when, resources, prerequisites. Opens on `rm:open-topic` (any [data-rm-open-topic]
+ * element). One drawer per page holds all its topics; each is mounted the first time it opens.
+ */
+import Icon from '../primitives/Icon.astro';
+import Sheet from '../primitives/Sheet.astro';
+import StepChecklist from './StepChecklist.astro';
+import type { WidgetBase } from '../../lib/scope';
+import type { Topic } from '../../lib/roadmap';
+interface Props extends WidgetBase {
+  topics: (Topic & { phaseLabel?: string; color?: string; stepsDone?: number })[];
+  storageKey?: string;
+  sessionLog?: boolean;
+  side?: 'right' | 'left';
+  width?: string;
+}
+const {
+  topics,
+  sessionLog = false,
+  storageKey = 'rm-kit',
+  side = 'right',
+  width = '520px',
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+const titles = new Map(topics.map((t) => [t.id, t.title]));
+const kindLabel = { learn: 'Learn', build: 'Build', study: 'Study', checkpoint: 'Checkpoint' } as const;
+---
+
+<Sheet
+  label="Topic details"
+  side={side}
+  width={width}
+  theme={theme}
+  class:list={['rm-drawer', cls]}
+  style={style}
+  data-rm-drawer
+>
+  {topics.map((t) => (
+    <template data-rm-sheet-tpl={t.id}>
+      <article
+        class="rm-drawer__topic"
+        data-rm-sheet-panel={t.id}
+        data-rm-topic={t.id}
+        hidden
+        style={t.color ? `--_c:${t.color}` : undefined}
+      >
+        <header class="rm-drawer__head">
+          <p class="rm-drawer__crumbs">
+            {t.phaseLabel && <span class="rm-mono">{t.phaseLabel}</span>}
+            <span class="rm-badge" data-dot>
+              {kindLabel[t.kind ?? 'learn']}
+            </span>
+            {t.hours ? (
+              <span class="rm-badge">
+                <Icon name="clock" size={12} /> {t.hours} h
+              </span>
+            ) : null}
+            {t.tier && t.tier !== 'core' && (
+              <span class="rm-badge" data-variant="outline">
+                {t.tier}
+              </span>
+            )}
+          </p>
+          <h2>{t.title}</h2>
+        </header>
+        {(t.what || t.why) && (
+          <dl class="rm-drawer__facts">
+            {t.what && (
+              <div>
+                <dt>What</dt>
+                <dd>{t.what}</dd>
+              </div>
+            )}
+            {t.why && (
+              <div>
+                <dt>Why</dt>
+                <dd>{t.why}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        {t.steps && t.steps.length > 0 && (
+          <StepChecklist
+            topicId={t.id}
+            steps={t.steps}
+            done={t.stepsDone}
+            doneWhen={t.doneWhen}
+            storageKey={storageKey}
+          />
+        )}
+        {sessionLog && (
+          <button type="button" class="rm-btn" data-variant="primary" data-lv-log={t.id}>
+            Finish and log session
+          </button>
+        )}
+        {t.outOfScope && (
+          <p class="rm-drawer__scope">
+            <b>Not here:</b> {t.outOfScope}
+          </p>
+        )}
+        {t.resources && t.resources.length > 0 && (
+          <section class="rm-drawer__block">
+            <h3 class="rm-eyebrow">Resources</h3>
+            <ul class="rm-drawer__res">
+              {t.resources.map((r) => (
+                <li>
+                  <a href={r.url} target="_blank" rel="noopener">
+                    <Icon name="link" size={14} />
+                    <span>
+                      <b>{r.title}</b>
+                      {r.note && <small>{r.note}</small>}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {t.prerequisites && t.prerequisites.length > 0 && (
+          <section class="rm-drawer__block">
+            <h3 class="rm-eyebrow">Needs first</h3>
+            <p class="rm-drawer__links">
+              {t.prerequisites.map((id) => (
+                <button type="button" class="rm-badge" data-variant="outline" data-rm-open-topic={id}>
+                  {titles.get(id) ?? id}
+                </button>
+              ))}
+            </p>
+          </section>
+        )}
+      </article>
+    </template>
+  ))}
+</Sheet>
+<script>
+  import '../../lib/events';
+  import { openPanel } from '../../lib/sheet';
+  const dlg = document.querySelector<HTMLDialogElement>('dialog[data-rm-drawer]');
+  if (dlg) document.addEventListener('rm:open-topic', (e) => openPanel(dlg, (e as CustomEvent).detail.id));
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-drawer__topic {
+      --rm-badge-c: var(--_c, var(--rm-accent));
+
+      display: grid;
+      gap: var(--rm-space-6);
+    }
+
+    .rm-drawer__head {
+      display: grid;
+      gap: var(--rm-space-3);
+      padding-right: var(--rm-space-8);
+    }
+
+    .rm-drawer__head h2 {
+      font-size: var(--rm-text-xl);
+    }
+
+    .rm-drawer__crumbs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--rm-space-2);
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-drawer__facts {
+      display: grid;
+      gap: var(--rm-space-3);
+      margin: 0;
+    }
+
+    .rm-drawer__facts dt {
+      font-size: var(--rm-text-xs);
+      font-weight: 650;
+      color: var(--rm-ink-3);
+    }
+
+    .rm-drawer__facts dd {
+      margin: 2px 0 0;
+      color: var(--rm-ink-2);
+    }
+
+    .rm-drawer__scope {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-2);
+      padding: var(--rm-space-2) var(--rm-space-3);
+      border-radius: var(--rm-radius-sm);
+      background: var(--rm-warn-soft);
+    }
+
+    .rm-drawer__block {
+      display: grid;
+      gap: var(--rm-space-2);
+    }
+
+    .rm-drawer__res {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: var(--rm-space-1);
+    }
+
+    .rm-drawer__res a {
+      display: flex;
+      gap: var(--rm-space-3);
+      padding: var(--rm-space-2) var(--rm-space-3);
+      margin: 0 calc(var(--rm-space-3) * -1);
+      border-radius: var(--rm-radius-sm);
+      color: var(--rm-ink);
+      text-decoration: none;
+      transition: background var(--rm-dur-fast);
+    }
+
+    .rm-drawer__res a:hover {
+      background: var(--rm-surface-2);
+    }
+
+    .rm-drawer__res svg {
+      flex: none;
+      margin-top: 4px;
+      color: var(--rm-accent);
+    }
+
+    .rm-drawer__res span {
+      display: grid;
+    }
+
+    .rm-drawer__res small {
+      color: var(--rm-ink-3);
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-drawer__links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--rm-space-2);
+    }
+
+    .rm-drawer__links .rm-badge {
+      cursor: pointer;
+      height: 26px;
+      font: inherit;
+      font-size: var(--rm-text-xs);
+      font-weight: 600;
+    }
+  }
+</style>

@@ -1,0 +1,399 @@
+---
+/**
+ * Review queue — finished topics come back as recall questions on growing gaps
+ * (1, 3, 7, 21, 60 days), mixed across topics. One card at a time: answer from memory,
+ * show the answer, rate it. Got it moves the card one gap on, Shaky repeats the gap,
+ * Missed starts again tomorrow. (references/learning-science.md, principles 1–3.)
+ *
+ * Schedule state is saved under `<storageKey>:review` as { [id]: { step, due } }. An item without
+ * `due` waits until something puts it in that schedule (the live page does when its topic is done).
+ * Listens to `rm:review` ({ q, a, source }) from the checkpoint and adds those cards for tomorrow.
+ * Emits `rm:reviewed` ({ id, rating, due }) after each card and `rm:reviews-done` ({ count }) at the end.
+ */
+import Icon from '../primitives/Icon.astro';
+import { scopeAttrs, scriptJson, type WidgetBase } from '../../lib/scope';
+import { REVIEW_GAPS } from '../../lib/roadmap';
+export interface ReviewItem {
+  id: string;
+  q: string;
+  a?: string;
+  topic: string;
+  topicId?: string;
+  color?: string;
+  step?: number;
+  due?: string;
+}
+interface Props extends WidgetBase {
+  items: ReviewItem[];
+  /** ISO date treated as today. Default: the visitor's date. */
+  today?: string;
+  storageKey?: string;
+  title?: string;
+  /** Most cards in one sitting; the rest wait for the next day. */
+  limit?: number;
+  emptyText?: string;
+}
+const {
+  items,
+  today,
+  storageKey = 'rm-kit',
+  title = 'Review',
+  limit = 12,
+  emptyText = 'Nothing is due. Finished topics come back here a day, three days, a week and three weeks later.',
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+const data = scriptJson({ items, gaps: REVIEW_GAPS, limit });
+const uid = `rm-review-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<section
+  class:list={['rm-card rm-review', cls]}
+  data-rm-review
+  data-key={storageKey}
+  data-today={today}
+  style={style}
+  aria-label={title}
+  {...scopeAttrs(theme)}
+>
+  <header class="rm-review__head">
+    <div>
+      <p class="rm-eyebrow">{title}</p>
+      <h3>
+        <span data-rm-review-due>0</span> due today
+      </h3>
+      <p class="rm-review__meta rm-muted" data-rm-review-meta></p>
+    </div>
+    <span class="rm-review__count rm-num">
+      <b data-rm-review-n>0</b>/<span data-rm-review-total>0</span>
+    </span>
+  </header>
+  <div
+    class="rm-bar"
+    data-rm-review-bar
+    style="
+
+--_v:0"
+    aria-hidden="true"
+  ></div>
+
+  <article class="rm-review__card" data-rm-review-card hidden>
+    <p class="rm-review__topic">
+      <button type="button" class="rm-badge" data-dot data-rm-review-topic></button>
+    </p>
+    <p class="rm-review__q" data-rm-review-q></p>
+    <label class="rm-sr" for={uid}>
+      Your answer
+    </label>
+    <textarea
+      id={uid}
+      class="rm-input rm-review__input"
+      rows="2"
+      placeholder="Answer from memory first. Or say it aloud."
+      data-rm-review-input
+    ></textarea>
+    <button type="button" class="rm-btn" data-variant="primary" data-rm-review-reveal>
+      Show the answer
+    </button>
+    <div class="rm-review__key" data-rm-review-key hidden>
+      <p data-rm-review-a></p>
+      <div class="rm-review__rate" role="group" aria-label="How did you do?">
+        <button type="button" class="rm-btn" data-rate="missed">
+          Missed <small>tomorrow</small>
+        </button>
+        <button type="button" class="rm-btn" data-rate="shaky">
+          Shaky <small data-rm-gap="shaky"></small>
+        </button>
+        <button type="button" class="rm-btn" data-variant="primary" data-rate="got">
+          Got it <small data-rm-gap="got"></small>
+        </button>
+      </div>
+    </div>
+  </article>
+
+  <div class="rm-review__done" data-rm-review-done hidden role="status">
+    <span class="rm-review__done-icon">
+      <Icon name="check" size={20} stroke={2.5} />
+    </span>
+    <p data-rm-review-done-text></p>
+  </div>
+  <p class="rm-muted rm-review__empty" data-rm-review-empty hidden>
+    {emptyText}
+  </p>
+  <script type="application/json" data-rm-review-data set:html={data} />
+</section>
+<script>
+  import '../../lib/events';
+  import { addDays, today as todayISO } from '../../lib/dates';
+  import { load, save } from '../../lib/store';
+  type Item = {
+    id: string;
+    q: string;
+    a?: string;
+    topic: string;
+    topicId?: string;
+    color?: string;
+    step?: number;
+    due?: string;
+  };
+  type Rate = 'got' | 'shaky' | 'missed';
+  const inDays = (n: number) =>
+    n === 1
+      ? 'tomorrow'
+      : n < 14
+        ? `in ${n} d`
+        : n < 60
+          ? `in ${Math.round(n / 7)} wk`
+          : `in ${Math.round(n / 30)} mo`;
+
+  document.querySelectorAll<HTMLElement>('[data-rm-review]').forEach((root) => {
+    const { items, gaps, limit } = JSON.parse(root.querySelector('[data-rm-review-data]')!.textContent!) as {
+      items: Item[];
+      gaps: number[];
+      limit: number;
+    };
+    const today = root.dataset.today || todayISO();
+    const key = `${root.dataset.key}:review`;
+    const extraKey = `${root.dataset.key}:review-extra`;
+    const sched = load<Record<string, { step: number; due: string }>>(key, {});
+    const extra = load<Item[]>(extraKey, []);
+    const all = [...items, ...extra];
+    const stateOf = (it: Item) => sched[it.id] ?? (it.due ? { step: it.step ?? 0, due: it.due } : undefined);
+    const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+
+    // Due today, oldest first, then mixed so the same topic does not come twice in a row.
+    const due = all
+      .filter((it) => (stateOf(it)?.due ?? '~') <= today)
+      .sort((a, b) => stateOf(a)!.due.localeCompare(stateOf(b)!.due));
+    const queue: Item[] = [];
+    const pool = due.slice(0, limit);
+    while (pool.length) {
+      const last = queue[queue.length - 1]?.topic;
+      const i = pool.findIndex((it) => it.topic !== last);
+      queue.push(pool.splice(i < 0 ? 0 : i, 1)[0]);
+    }
+    root.toggleAttribute('data-has-reviews', queue.length > 0);
+    let pos = 0,
+      got = 0;
+
+    const total = () => queue.length;
+    const head = () => {
+      $('[data-rm-review-due]').textContent = String(Math.max(0, total() - pos));
+      $('[data-rm-review-n]').textContent = String(pos);
+      $('[data-rm-review-total]').textContent = String(total());
+      $('[data-rm-review-bar]').style.setProperty('--_v', String(total() ? (pos / total()) * 100 : 0));
+      const topics = new Set(queue.slice(pos).map((q) => q.topic)).size;
+      $('[data-rm-review-meta]').textContent =
+        total() - pos > 0
+          ? `From ${topics} topic${topics === 1 ? '' : 's'} · about ${Math.max(2, Math.round((total() - pos) * 1.5))} min`
+          : '';
+    };
+    const show = () => {
+      head();
+      const card = $('[data-rm-review-card]');
+      if (pos >= total()) {
+        card.hidden = true;
+        if (total() === 0) {
+          $('[data-rm-review-empty]').hidden = false;
+          return;
+        }
+        const next = all
+          .map((it) => stateOf(it)?.due)
+          .filter((d): d is string => !!d && d > today)
+          .sort()[0];
+        $('[data-rm-review-done-text]').textContent =
+          `Reviews done: ${got} of ${total()} solid.${next ? ` Next ones are due ${next === addDays(today, 1) ? 'tomorrow' : next}.` : ''}`;
+        $('[data-rm-review-done]').hidden = false;
+        document.dispatchEvent(new CustomEvent('rm:reviews-done', { detail: { count: total() } }));
+        return;
+      }
+      const it = queue[pos];
+      const st = stateOf(it)!;
+      card.hidden = false;
+      card.style.setProperty('--_c', it.color ?? 'var(--rm-accent)');
+      const t = $('[data-rm-review-topic]');
+      t.textContent = it.topic;
+      if (it.topicId) t.dataset.rmOpenTopic = it.topicId;
+      else delete t.dataset.rmOpenTopic;
+      $('[data-rm-review-q]').textContent = it.q;
+      $<HTMLTextAreaElement>('[data-rm-review-input]').value = '';
+      $('[data-rm-review-a]').textContent = it.a ?? 'No answer key. Check against the topic’s notes.';
+      $('[data-rm-review-key]').hidden = true;
+      $('[data-rm-review-reveal]').hidden = false;
+      $('[data-rm-gap="got"]').textContent = inDays(gaps[Math.min(st.step + 1, gaps.length - 1)]);
+      $('[data-rm-gap="shaky"]').textContent = inDays(gaps[st.step]);
+    };
+
+    $('[data-rm-review-reveal]').addEventListener('click', (e) => {
+      (e.currentTarget as HTMLElement).hidden = true;
+      $('[data-rm-review-key]').hidden = false;
+      $<HTMLButtonElement>('[data-rate="got"]').focus();
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-rate]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const it = queue[pos];
+        const st = stateOf(it)!;
+        const r = b.dataset.rate as Rate;
+        const step = r === 'got' ? Math.min(st.step + 1, gaps.length - 1) : r === 'shaky' ? st.step : 0;
+        const nextDue = addDays(today, r === 'missed' ? 1 : gaps[step]);
+        sched[it.id] = { step, due: nextDue };
+        save(key, { ...load(key, {}), [it.id]: sched[it.id] });
+        if (r === 'got') got++;
+        document.dispatchEvent(
+          new CustomEvent('rm:reviewed', { detail: { id: it.id, rating: r, due: nextDue } }),
+        );
+        pos++;
+        show();
+      }),
+    );
+    // Weak checkpoint answers come back tomorrow.
+    document.addEventListener('rm:review', (e) => {
+      const d = (e as CustomEvent).detail as { q: string; a?: string; source: string };
+      const id = `cp:${d.source}:${d.q}`;
+      if (all.some((x) => x.id === id)) {
+        sched[id] = { step: 0, due: addDays(today, 1) };
+        save(key, { ...load(key, {}), [id]: sched[id] });
+        return;
+      }
+      const it: Item = {
+        id,
+        q: d.q,
+        a: d.a,
+        topic: `Checkpoint ${d.source}`,
+        step: 0,
+        due: addDays(today, 1),
+      };
+      extra.push(it);
+      all.push(it);
+      save(extraKey, extra);
+    });
+    show();
+  });
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-review {
+      display: grid;
+      gap: var(--rm-space-4);
+      align-content: start;
+    }
+
+    .rm-review__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-review__head h3 {
+      font-size: var(--rm-text-lg);
+      margin-top: 2px;
+    }
+
+    .rm-review__meta {
+      font-size: var(--rm-text-sm);
+      margin-top: 2px;
+    }
+
+    .rm-review__count {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-review__count b {
+      color: var(--rm-ink);
+      font-size: var(--rm-text-lg);
+    }
+
+    .rm-review__card {
+      --_c: var(--rm-accent);
+      --rm-badge-c: var(--_c);
+
+      display: grid;
+      gap: var(--rm-space-3);
+      padding: var(--rm-space-4);
+      border-radius: var(--rm-radius-md);
+      background:
+        linear-gradient(var(--_c), var(--_c)) top left / 28px 3px no-repeat,
+        var(--rm-surface-2);
+    }
+
+    .rm-review__topic .rm-badge {
+      border: 0;
+      font: inherit;
+      font-size: var(--rm-text-xs);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .rm-review__q {
+      font-size: var(--rm-text-lg);
+      font-weight: 600;
+    }
+
+    .rm-review__input {
+      min-height: 44px;
+    }
+
+    .rm-review__card > .rm-btn {
+      justify-self: start;
+      min-height: 44px;
+    }
+
+    .rm-review__key {
+      display: grid;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-review__key > p {
+      padding: var(--rm-space-3);
+      border-radius: var(--rm-radius-sm);
+      background: var(--rm-surface);
+      border: 1px dashed var(--rm-line-2);
+    }
+
+    .rm-review__rate {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--rm-space-2);
+    }
+
+    .rm-review__rate .rm-btn {
+      min-height: 48px;
+      flex-direction: column;
+      gap: 0;
+      line-height: 1.2;
+    }
+
+    .rm-review__rate small {
+      font-weight: 500;
+      font-size: var(--rm-text-xs);
+      opacity: 0.8;
+    }
+
+    .rm-review__done {
+      display: flex;
+      gap: var(--rm-space-3);
+      align-items: center;
+      padding: var(--rm-space-3) var(--rm-space-4);
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-done-soft);
+    }
+
+    .rm-review__done-icon {
+      width: 36px;
+      height: 36px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--rm-done);
+      color: #fff;
+    }
+
+    .rm-review__empty {
+      font-size: var(--rm-text-sm);
+    }
+  }
+</style>

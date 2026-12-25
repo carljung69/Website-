@@ -1,0 +1,81 @@
+---
+/**
+ * Layout lab: the same renderer with very different widget choices, including random ones.
+ * Every section here must line up: full-width rows, equal gutters, matching top and bottom edges.
+ * Each section names the row patterns the packer chose.
+ */
+import Base from '../../layouts/Base.astro';
+import RoadmapLayout from '../../components/layout/RoadmapLayout.astro';
+import { pack } from '../../lib/layout';
+import { demo, drawer } from '../../lib/demoPage';
+import { allWidgets } from '../../components/widgets';
+
+const pick = (...ids: string[]) => ids.map((id) => demo[id]);
+const all = Object.keys(demo);
+let seed = 11;
+const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+const shuffle = (n: number) => [...all].sort(() => rnd() - 0.5).slice(0, n);
+
+const cases = [
+  { id: 'minimal', title: 'Minimal: today and a checkpoint', items: pick('today-panel', 'checkpoint-quiz') },
+  {
+    id: 'core',
+    title: 'The core loop',
+    items: pick(
+      'today-panel',
+      'review-queue',
+      'session-wrap',
+      'weekly-review',
+      'week-rhythm',
+      'checkpoint-quiz',
+      'step-checklist',
+    ),
+  },
+  {
+    id: 'small',
+    title: 'Only small widgets',
+    items: pick('streak-card', 'review-queue', 'step-checklist', 'streak-card'),
+  },
+  {
+    id: 'odd',
+    title: 'Odd mix',
+    items: pick('streak-card', 'timeline', 'path-map', 'goal-card'),
+  },
+  { id: 'rand1', title: 'Random 1', items: shuffle(6).map((id) => demo[id]) },
+  { id: 'rand2', title: 'Random 2', items: shuffle(7).map((id) => demo[id]) },
+  { id: 'rand3', title: 'Random 3', items: shuffle(5).map((id) => demo[id]) },
+];
+const sections = cases.map((c) => ({
+  ...c,
+  lead: pack(c.items)
+    .map((r) => r.pattern + (r.rail ? `(${r.rail.length})` : '') + (r.cols ? `×${r.cols}` : ''))
+    .join(' · '),
+}));
+---
+
+<Base title="Layout lab" description="Any choice of widgets, packed into aligned rows." persist={false}>
+  <main>
+    <RoadmapLayout widgets={allWidgets} sections={sections} overlay={[drawer]} />
+  </main>
+</Base>
+<script>
+  // Lab check: list elements that cross the right edge of the window (should stay empty).
+  addEventListener('load', () => {
+    const W = document.documentElement.clientWidth;
+    const bad = [...document.querySelectorAll<HTMLElement>('.rm-page *')]
+      .filter((el) => {
+        if (el.closest('[hidden], dialog')) return false;
+        // Inside a scroll container (the timeline on a phone), judge the container instead.
+        let right = el.getBoundingClientRect().right;
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement)
+          if (getComputedStyle(p).overflowX !== 'visible')
+            right = Math.min(right, p.getBoundingClientRect().right);
+        return right > W + 1;
+      })
+      .map(
+        (el) =>
+          `${el.closest('[data-widget]')?.getAttribute('data-widget') ?? '?'}>${el.className || el.tagName}`,
+      );
+    document.body.dataset.overflow = [...new Set(bad)].slice(0, 12).join(' | ') || 'none';
+  });
+</script>

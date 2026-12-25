@@ -1,0 +1,10 @@
+---
+/**
+ * Both standalone builds and the dev server alias 'rm:roadmap' to the input JSON.
+ */
+import LiveRoadmap from '../../components/LiveRoadmap.astro';
+import raw from 'rm:roadmap';
+import type { Roadmap } from '../../lib/roadmap';
+---
+
+<LiveRoadmap roadmap={raw as Roadmap} />

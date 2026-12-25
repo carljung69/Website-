@@ -1,0 +1,16 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "overrides": [{ "files": ["**/*.astro"], "customSyntax": "postcss-html" }],
+  "ignoreFiles": ["**/node_modules/**", "**/dist/**", "build/**", "roadmaps/**", ".taste-skill/**"],
+  "rules": {
+    "selector-class-pattern": [
+      "^[a-z][a-z0-9]*(-[a-z0-9]+)*(__[a-z0-9]+(-[a-z0-9]+)*)?(--[a-z0-9]+(-[a-z0-9]+)*)?$",
+      { "message": "Use BEM in kebab-case: block, block__element, block--modifier (rm-card__head)" }
+    ],
+    "custom-property-pattern": [
+      "^_?[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      { "message": "Use kebab-case; a leading _ marks a widget's private variable (--_c)" }
+    ],
+    "no-descending-specificity": null
+  }
+}

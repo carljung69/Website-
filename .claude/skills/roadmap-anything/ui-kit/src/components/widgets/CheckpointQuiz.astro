@@ -1,0 +1,355 @@
+---
+/**
+ * Checkpoint — a phase's "definition of done" questions, answered from memory first.
+ * Each question: write or say your answer, show the key, then rate it Got it / Shaky / Missed.
+ * People misjudge what they know when they only ask themselves "could I answer this?"
+ * (references/learning-science.md, principle 3), so the rating comes after the attempt.
+ * All "Got it" passes the checkpoint and emits `rm:checkpoint` ({ phase }).
+ * Shaky and Missed emit `rm:review` ({ source, q, a, rating }) so the review queue brings them back.
+ * Ratings are saved under `<storageKey>:dod:<phaseId>`.
+ */
+import Icon from '../primitives/Icon.astro';
+import { scopeAttrs, type WidgetBase } from '../../lib/scope';
+/** A question with an optional answer key (a roadmap's definitionOfDone has none; recall items have one). */
+type QuizItem = { q: string; a?: string };
+interface Props extends WidgetBase {
+  phaseId: string;
+  title: string;
+  questions: (string | QuizItem)[];
+  hint?: string;
+  storageKey?: string;
+  passText?: string;
+  /** Shown after "Show the answer" when a question has no answer key. */
+  noKeyText?: string;
+}
+const {
+  phaseId,
+  title,
+  questions,
+  hint = 'Answer each question before you look. Write it or say it aloud, then check and rate yourself honestly.',
+  storageKey = 'rm-kit',
+  passText = 'Checkpoint passed. The next phase is open.',
+  noKeyText = 'No answer key here. Check your answer against the topic’s notes and resources.',
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+const items = questions.map((q) => (typeof q === 'string' ? { q } : q));
+const rates = [
+  { id: 'got', label: 'Got it', tone: 'done' },
+  { id: 'shaky', label: 'Shaky', tone: 'doing' },
+  { id: 'missed', label: 'Missed', tone: 'warn' },
+] as const;
+---
+
+<section
+  class:list={['rm-card rm-quiz', cls]}
+  data-rm-quiz={phaseId}
+  data-key={storageKey}
+  style={style}
+  aria-label={title}
+  {...scopeAttrs(theme)}
+>
+  <header class="rm-quiz__head">
+    <span class="rm-quiz__badge">
+      <Icon name="trophy" size={22} stroke={2} />
+    </span>
+    <div>
+      <p class="rm-eyebrow">Checkpoint</p>
+      <h3>{title}</h3>
+    </div>
+    <span class="rm-quiz__count rm-num">
+      <b data-rm-quiz-n>0</b>/{items.length}
+    </span>
+  </header>
+  <div
+    class="rm-bar"
+    data-rm-quiz-bar
+    style="
+
+--_v:0;--_c:var(--rm-done)"
+    aria-hidden="true"
+  ></div>
+  <p class="rm-quiz__hint">{hint}</p>
+  <ol class="rm-quiz__list">
+    {items.map((it, i) => (
+      <li class="rm-quiz__item" data-i={i} data-q={it.q} data-a={it.a ?? ''}>
+        <p class="rm-quiz__q">
+          <span class="rm-quiz__no rm-num">{i + 1}</span>
+          {it.q}
+        </p>
+        <label class="rm-sr" for={`${phaseId}-a${i}`}>
+          Your answer
+        </label>
+        <textarea
+          id={`${phaseId}-a${i}`}
+          class="rm-input rm-quiz__input"
+          rows="2"
+          placeholder="Your answer, from memory. Or say it aloud."
+        ></textarea>
+        <button type="button" class="rm-btn" data-size="sm" data-rm-reveal>
+          Show the answer
+        </button>
+        <div class="rm-quiz__key" hidden>
+          {it.a ? (
+            <p>
+              <span class="rm-eyebrow">Answer</span> {it.a}
+            </p>
+          ) : (
+            <p class="rm-muted">{noKeyText}</p>
+          )}
+          <div class="rm-quiz__rate" role="group" aria-label="How did you do?">
+            {rates.map((r) => (
+              <button
+                type="button"
+                class="rm-btn"
+                data-size="sm"
+                data-tone={r.tone}
+                data-rate={r.id}
+                aria-pressed="false"
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </li>
+    ))}
+  </ol>
+  <p class="rm-quiz__pass" role="status">
+    <Icon name="sparkle" size={18} /> <span>{passText}</span>
+  </p>
+  <p class="rm-quiz__later rm-muted" data-rm-quiz-later hidden>
+    Shaky and missed answers will come back in your reviews. Try the checkpoint again after them.
+  </p>
+</section>
+<script>
+  import { load, save } from '../../lib/store';
+  import { onMount } from '../../lib/events';
+  type Rate = 'got' | 'shaky' | 'missed' | null;
+  onMount('[data-rm-quiz]', (root) => {
+    const phase = root.dataset.rmQuiz!;
+    const key = `${root.dataset.key}:dod:${phase}`;
+    const items = [...root.querySelectorAll<HTMLElement>('.rm-quiz__item')];
+    const n = root.querySelector('[data-rm-quiz-n]')!;
+    const bar = root.querySelector<HTMLElement>('[data-rm-quiz-bar]')!;
+    const later = root.querySelector<HTMLElement>('[data-rm-quiz-later]')!;
+    // Older pages saved booleans (ticked = true); read those as "got".
+    const saved = load<(Rate | boolean)[]>(key, []).map((v) => (v === true ? 'got' : v || null));
+    const state: Rate[] = items.map((_, i) => (saved[i] as Rate) ?? null);
+
+    const paint = (li: HTMLElement, r: Rate) => {
+      if (r) li.dataset.rated = r;
+      else delete li.dataset.rated;
+      li.querySelectorAll<HTMLButtonElement>('[data-rate]').forEach((b) =>
+        b.setAttribute('aria-pressed', String(b.dataset.rate === r)),
+      );
+      if (r) li.querySelector<HTMLElement>('.rm-quiz__key')!.hidden = false;
+    };
+    const sync = (announce: boolean) => {
+      const got = state.filter((r) => r === 'got').length;
+      n.textContent = String(got);
+      bar.style.setProperty('--_v', String((got / items.length) * 100));
+      const passed = got === items.length;
+      if (passed && announce && !root.hasAttribute('data-passed'))
+        document.dispatchEvent(new CustomEvent('rm:checkpoint', { detail: { phase } }));
+      root.toggleAttribute('data-passed', passed);
+      later.hidden = passed || !state.some((r) => r === 'shaky' || r === 'missed');
+      save(key, state);
+    };
+    items.forEach((li, i) => {
+      paint(li, state[i]);
+      li.querySelector('[data-rm-reveal]')!.addEventListener('click', (e) => {
+        li.querySelector<HTMLElement>('.rm-quiz__key')!.hidden = false;
+        (e.currentTarget as HTMLElement).hidden = true;
+        li.querySelector<HTMLButtonElement>('[data-rate]')?.focus();
+      });
+      li.querySelectorAll<HTMLButtonElement>('[data-rate]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const r = b.dataset.rate as Rate;
+          state[i] = r;
+          paint(li, r);
+          if (r !== 'got')
+            document.dispatchEvent(
+              new CustomEvent('rm:review', {
+                detail: { source: phase, q: li.dataset.q, a: li.dataset.a || undefined, rating: r },
+              }),
+            );
+          sync(true);
+        }),
+      );
+      if (state[i]) li.querySelector<HTMLElement>('[data-rm-reveal]')!.hidden = true;
+    });
+    sync(false);
+  });
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-quiz {
+      display: grid;
+      gap: var(--rm-space-4);
+    }
+
+    .rm-quiz__head {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: var(--rm-space-3);
+      align-items: center;
+    }
+
+    .rm-quiz__head h3 {
+      font-size: var(--rm-text-lg);
+    }
+
+    .rm-quiz__badge {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-doing-soft);
+      color: var(--rm-doing);
+      rotate: 45deg;
+    }
+
+    .rm-quiz__badge svg {
+      rotate: -45deg;
+    }
+
+    .rm-quiz__count {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-quiz__count b {
+      color: var(--rm-ink);
+      font-size: var(--rm-text-lg);
+    }
+
+    .rm-quiz__hint {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-3);
+    }
+
+    .rm-quiz__list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-quiz__item {
+      display: grid;
+      gap: var(--rm-space-2);
+      padding: var(--rm-space-3) var(--rm-space-4);
+      border: var(--rm-border-w) solid var(--rm-line);
+      border-radius: var(--rm-radius-md);
+      transition:
+        border-color var(--rm-dur-fast),
+        background var(--rm-dur-fast);
+    }
+
+    .rm-quiz__item > .rm-btn {
+      justify-self: start;
+    }
+
+    .rm-quiz__item[data-rated='got'] {
+      border-color: color-mix(in oklab, var(--rm-done) 50%, var(--rm-line));
+      background: var(--rm-done-soft);
+    }
+
+    .rm-quiz__item[data-rated='shaky'],
+    .rm-quiz__item[data-rated='missed'] {
+      border-color: color-mix(in oklab, var(--rm-doing) 40%, var(--rm-line));
+    }
+
+    .rm-quiz__q {
+      display: flex;
+      gap: var(--rm-space-2);
+      font-weight: 600;
+    }
+
+    .rm-quiz__no {
+      flex: none;
+      min-width: 1.2em;
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+      padding-top: 3px;
+    }
+
+    .rm-quiz__input {
+      min-height: 44px;
+    }
+
+    .rm-quiz__item[data-rated] .rm-quiz__input:placeholder-shown {
+      display: none;
+    }
+
+    .rm-quiz__key {
+      display: grid;
+      gap: var(--rm-space-2);
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-quiz__key .rm-eyebrow {
+      margin-right: 4px;
+    }
+
+    .rm-quiz__rate {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--rm-space-2);
+    }
+
+    .rm-quiz__rate .rm-btn[aria-pressed='true'][data-tone='done'] {
+      --_bg: var(--rm-done);
+      --_ink: #fff;
+      --_bd: var(--rm-done);
+    }
+
+    .rm-quiz__rate .rm-btn[aria-pressed='true'][data-tone='doing'] {
+      --_bg: var(--rm-doing);
+      --_ink: #fff;
+      --_bd: var(--rm-doing);
+    }
+
+    .rm-quiz__rate .rm-btn[aria-pressed='true'][data-tone='warn'] {
+      --_bg: var(--rm-ink-2);
+      --_ink: var(--rm-surface);
+      --_bd: var(--rm-ink-2);
+    }
+
+    .rm-quiz__pass {
+      display: none;
+      align-items: center;
+      gap: var(--rm-space-2);
+      padding: var(--rm-space-3) var(--rm-space-4);
+      border-radius: var(--rm-radius-md);
+      background: var(--rm-done);
+      color: #fff;
+      font-weight: 650;
+    }
+
+    .rm-quiz__later {
+      font-size: var(--rm-text-sm);
+    }
+
+    .rm-quiz[data-passed] .rm-quiz__pass {
+      display: flex;
+      animation: rm-quiz-pass var(--rm-dur-slow) var(--rm-ease);
+    }
+
+    .rm-quiz[data-passed] .rm-quiz__badge {
+      background: var(--rm-done);
+      color: #fff;
+    }
+
+    @keyframes rm-quiz-pass {
+      from {
+        transform: scale(0.96);
+        opacity: 0;
+      }
+    }
+  }
+</style>

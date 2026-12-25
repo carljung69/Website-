@@ -1,0 +1,287 @@
+---
+/**
+ * Today panel — today's sessions, each with its topic and the next step to do.
+ * Reviews that are due come first (short, and spacing only works if they happen on time),
+ * then one concrete step per session. `plan` shows the when-and-where for today, and `resume`
+ * where the last session stopped (references/learning-science.md, principles 2, 4, 6, 9).
+ */
+import Icon from '../primitives/Icon.astro';
+import { scopeAttrs, fmtHours, type WidgetBase } from '../../lib/scope';
+interface TodaySession {
+  lane: string;
+  hours: number;
+  topic: string;
+  topicId?: string;
+  step?: string;
+  stepNo?: number;
+  steps?: number;
+  color?: string;
+}
+interface Props extends WidgetBase {
+  dateLabel: string;
+  sessions: TodaySession[];
+  restMessage?: string;
+  /** When and where today's study happens (schedule.when[today]). */
+  plan?: string;
+  /** Reviews due today; shown first and linked to the review queue. */
+  reviews?: { count: number; minutes?: number; href?: string };
+  /** Where the last session stopped (the wrap-up's "start next time"). */
+  resume?: string;
+  /** Days since the last session. 7 or more shows a welcome back instead of what was missed. */
+  away?: number;
+  startHref?: string;
+}
+const {
+  dateLabel,
+  sessions,
+  restMessage = 'Rest day. Nothing is planned today.',
+  plan,
+  reviews,
+  resume,
+  away = 0,
+  startHref = '#',
+  theme,
+  class: cls,
+  style,
+} = Astro.props;
+const hasReviews = !!reviews && reviews.count > 0;
+const total =
+  sessions.reduce((s, x) => s + x.hours, 0) +
+  (hasReviews ? (reviews!.minutes ?? reviews!.count * 1.5) / 60 : 0);
+---
+
+<section class:list={['rm-card rm-today', cls]} style={style} aria-label="Today" {...scopeAttrs(theme)}>
+  <header class="rm-today__head">
+    <h3>{dateLabel}</h3>
+    {total > 0 && (
+      <span class="rm-badge" data-tone="accent">
+        <Icon name="clock" size={12} /> {fmtHours(total)}
+      </span>
+    )}
+  </header>
+  {away >= 7 && <p class="rm-today__back">Welcome back. Start small today: the reviews and one step.</p>}
+  {plan && sessions.length > 0 && (
+    <p class="rm-today__plan">
+      <Icon name="calendar" size={14} /> {plan}
+    </p>
+  )}
+  {resume && sessions.length > 0 && (
+    <p class="rm-today__resume">
+      <span class="rm-eyebrow">Last time you stopped at</span>
+      {resume}
+    </p>
+  )}
+  {sessions.length === 0 && !hasReviews ? (
+    <p class="rm-muted">{restMessage}</p>
+  ) : (
+    <ol class="rm-today__list">
+      {hasReviews && (
+        <li
+          class="rm-today__item"
+          data-kind="review"
+          style="
+
+--_c:var(--rm-ink-2)"
+        >
+          <span class="rm-today__lane">
+            Review · about {reviews!.minutes ?? Math.max(2, Math.round(reviews!.count * 1.5))} min
+          </span>
+          <a class="rm-today__topic" href={reviews!.href ?? '#review'}>
+            {reviews!.count} card{reviews!.count === 1 ? '' : 's'} due from finished topics
+          </a>
+          <p class="rm-today__step">Answer from memory first, then check.</p>
+        </li>
+      )}
+      {sessions.map((s) => (
+        <li class="rm-today__item" style={s.color ? `--_c:${s.color}` : undefined}>
+          <span class="rm-today__lane">
+            {s.lane} · {fmtHours(s.hours)}
+          </span>
+          <button class="rm-today__topic" type="button" data-rm-open-topic={s.topicId}>
+            {s.topic}
+          </button>
+          {s.step && (
+            <p class="rm-today__step">
+              {s.stepNo && s.steps && (
+                <span class="rm-today__count rm-num">
+                  Step {s.stepNo}/{s.steps}
+                </span>
+              )}
+              {s.step}
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
+  )}
+  {(sessions.length > 0 || hasReviews) && (
+    <a
+      class="rm-btn"
+      data-rm-foot
+      data-variant="primary"
+      href={hasReviews ? (reviews!.href ?? '#review') : startHref}
+      data-rm-start
+    >
+      <Icon name="play" size={14} /> {hasReviews ? 'Start with the reviews' : 'Start the first session'}
+    </a>
+  )}
+</section>
+<script>
+  import '../../lib/events';
+</script>
+<style is:global>
+  @layer rm.components {
+    .rm-today {
+      display: grid;
+      gap: var(--rm-space-4);
+      align-content: start;
+    }
+
+    .rm-today__head {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: var(--rm-space-3);
+    }
+
+    .rm-today__head h3 {
+      font-size: var(--rm-text-lg);
+      margin-top: 2px;
+    }
+
+    .rm-today__list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+    }
+
+    /* each session: a small track-coloured marker on the lane line, hairlines between */
+
+    .rm-today__item {
+      --_c: var(--rm-accent);
+
+      display: grid;
+      grid-template-columns: 10px minmax(0, 1fr);
+      gap: 3px var(--rm-space-3);
+      padding-block: var(--rm-space-3);
+      border-top: 1px solid var(--rm-line);
+    }
+
+    .rm-today__item:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .rm-today__item:last-child {
+      padding-bottom: 0;
+    }
+
+    .rm-today__item::before {
+      content: '';
+      grid-row: 1;
+      align-self: center;
+      inline-size: 10px;
+      block-size: 10px;
+      border-radius: 3px;
+      background: var(--_c);
+    }
+
+    .rm-today__item[data-kind='review']::before {
+      background: transparent;
+      box-shadow: inset 0 0 0 2px var(--_c);
+      border-radius: 50%;
+    }
+
+    .rm-today__item > * {
+      grid-column: 2;
+    }
+
+    .rm-today__lane {
+      font-size: var(--rm-text-xs);
+      color: var(--rm-ink-3);
+      font-weight: 550;
+    }
+
+    .rm-today__lane::first-letter {
+      text-transform: uppercase;
+    }
+
+    .rm-today__topic {
+      all: unset;
+      cursor: pointer;
+      font-weight: 650;
+      justify-self: start;
+      border-radius: var(--rm-radius-xs);
+      grid-column: 2;
+      font-size: var(--rm-text-md);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+      text-decoration-color: transparent;
+      transition: text-decoration-color var(--rm-dur-fast);
+    }
+
+    .rm-today__topic:hover {
+      text-decoration-color: color-mix(in oklab, var(--_c) 70%, transparent);
+    }
+
+    .rm-today__topic:focus-visible {
+      outline: 2px solid var(--rm-focus);
+      outline-offset: 2px;
+    }
+
+    .rm-today__step {
+      font-size: var(--rm-text-sm);
+      color: var(--rm-ink-2);
+    }
+
+    .rm-today__count {
+      display: inline-block;
+      margin-right: 6px;
+      padding: 0 6px;
+      border-radius: var(--rm-radius-xs);
+      background: color-mix(in oklab, var(--_c) 12%, var(--rm-surface));
+      font-size: var(--rm-text-xs);
+      font-weight: 600;
+      color: color-mix(in oklab, var(--_c) 70%, var(--rm-ink));
+    }
+
+    .rm-today > .rm-btn {
+      place-self: flex-start start;
+      min-height: 44px;
+    }
+
+    .rm-today__plan {
+      display: flex;
+      align-items: center;
+      gap: var(--rm-space-2);
+      font-size: var(--rm-text-sm);
+      font-weight: 600;
+      color: var(--rm-ink-2);
+    }
+
+    .rm-today__resume {
+      font-size: var(--rm-text-sm);
+      padding: var(--rm-space-2) var(--rm-space-3);
+      border-radius: var(--rm-radius-sm);
+      background: var(--rm-surface-2);
+    }
+
+    .rm-today__resume .rm-eyebrow {
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .rm-today__back {
+      font-size: var(--rm-text-sm);
+      padding: var(--rm-space-3);
+      border-radius: var(--rm-radius-sm);
+      background: var(--rm-accent-soft);
+    }
+
+    a.rm-today__topic {
+      color: inherit;
+    }
+  }
+</style>

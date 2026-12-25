@@ -7,6 +7,14 @@
       "skillPath": "find-skills/SKILL.md",
       "source": "agentspace-so/skills",
       "sourceType": "github"
+    },
+    "roadmap-anything": {
+      "commit": "887e5aaa8675e45da5ea35c0f5fd6bf6e1ed24ac",
+      "computedHash": "458bc518bdd8c8956598422ede4de20650aff7005ad31ef89cb2329101351cc6",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "alexeyfls/roadmap-anything",
+      "sourceType": "github"
     }
   },
   "version": 2

@@ -1,0 +1,39 @@
+---
+/**
+ * The phase checkpoints in one side sheet. Any [data-lv-open-quiz="<phase id>"] element opens that
+ * phase's quiz (Today's due card, the checkpoint buttons on the map). Each quiz is mounted the
+ * first time it opens.
+ */
+import Sheet from '../primitives/Sheet.astro';
+import CheckpointQuiz from '../widgets/CheckpointQuiz.astro';
+import type { Phase } from '../../lib/roadmap';
+
+interface Props {
+  phases: Phase[];
+  storageKey: string;
+}
+const { phases, storageKey } = Astro.props;
+---
+
+<Sheet label="Phase checkpoint" width="600px" class="lv-quizzes" data-lv-quizzes>
+  {phases.map((p) => (
+    <template data-rm-sheet-tpl={p.id}>
+      <div data-rm-sheet-panel={p.id} data-lv-quiz={p.id} hidden>
+        <CheckpointQuiz
+          phaseId={p.id}
+          title={`${p.id}: ${p.title}`}
+          questions={p.definitionOfDone ?? []}
+          storageKey={storageKey}
+        />
+      </div>
+    </template>
+  ))}
+</Sheet>
+<script>
+  import { openPanel } from '../../lib/sheet';
+  const sheet = document.querySelector<HTMLDialogElement>('dialog[data-lv-quizzes]');
+  document.addEventListener('click', (e) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-lv-open-quiz]')?.dataset.lvOpenQuiz;
+    if (id && sheet) openPanel(sheet, id);
+  });
+</script>
