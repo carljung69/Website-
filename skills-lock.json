@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "find-skills": {
+      "commit": "88d28ef1d7976484b9b6fba2b811c39f1494a08e",
+      "computedHash": "e1d8934a28d7420e51188c0ef36ec3c8df6810e573f21163d90fedb9f87a13be",
+      "installMode": "copy",
+      "skillPath": "find-skills/SKILL.md",
+      "source": "agentspace-so/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
