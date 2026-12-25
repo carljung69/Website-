@@ -1,4 +1,9 @@
 {
+  "enabledPlugins": {
+    "ui-ux-pro-max@ui-ux-pro-max-skill": true,
+    "small-business@anthropic-plugin-directory": true,
+    "marketing@anthropic-plugin-directory": true
+  },
   "extraKnownMarketplaces": {
     "ui-ux-pro-max-skill": {
       "source": {
@@ -6,8 +11,5 @@
         "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
       }
     }
-  },
-  "enabledPlugins": {
-    "ui-ux-pro-max@ui-ux-pro-max-skill": true
   }
 }
